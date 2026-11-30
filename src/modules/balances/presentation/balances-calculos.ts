@@ -161,6 +161,33 @@ export const calcularVariacion = (
 };
 
 /**
+ * Texto que se puede buscar de un movimiento.
+ *
+ * Incluye el desglose de la operacion agrupada (correlativos, almacenes y
+ * tipo de carbon) para que escribir "LT-1" o "Almacen Norte" encuentre el
+ * gasto aunque no se vea en la lista.
+ */
+const textoBuscable = (m: RES_MovimientoBalance): string => {
+  const operaciones = m.operacion_agrupada?.operaciones ?? [];
+
+  return normalizar(
+    [
+      m.descripcion,
+      m.referencia ?? "",
+      m.detalle ?? "",
+      m.origen,
+      m.fecha,
+      ...operaciones.flatMap((o) => [
+        o.correlativo ?? "",
+        o.almacen ?? "",
+        o.tipo_carbon ?? "",
+        o.fecha,
+      ]),
+    ].join(" "),
+  );
+};
+
+/**
  * Aplica los filtros dinamicos sobre los movimientos cargados.
  *
  * La busqueda es de texto libre y revisa descripcion, referencia, detalle y
@@ -178,18 +205,7 @@ export const filtrarMovimientos = (
     if (filtros.tipo && m.tipo !== filtros.tipo) return false;
     if (filtros.origen && m.origen !== filtros.origen) return false;
 
-    if (consulta) {
-      const texto = normalizar(
-        [
-          m.descripcion,
-          m.referencia ?? "",
-          m.detalle ?? "",
-          m.origen,
-          m.fecha,
-        ].join(" "),
-      );
-      if (!texto.includes(consulta)) return false;
-    }
+    if (consulta && !textoBuscable(m).includes(consulta)) return false;
 
     return true;
   });

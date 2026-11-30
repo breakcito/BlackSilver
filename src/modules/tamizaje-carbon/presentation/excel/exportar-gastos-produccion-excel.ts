@@ -15,8 +15,10 @@ import type { RES_GastoProduccionExport } from "../../service/tamizaje-carbon.re
  * filtro, las filas de datos y la fila de TOTALES.
  *
  *   FECHA INICIO     -> fecha_hora_zarandeo / fecha_hora_blending (22-May)
+ *   FECHA DEL GASTO  -> fecha del gasto (30-May): es el criterio con el que
+ *                       se imputa el dinero en el balance
  *   FECHA DE PAGO    -> fecha_pago (2/06/2026)
- *   MES              -> mes de la fecha inicio (MAYO)
+ *   MES              -> mes del gasto (MAYO)
  *   TIPO             -> gasto, u "Otros: <otro_gasto>"
  *   DESCRIPCION      -> descripcion del gasto
  *   RUC / PROVEEDOR  -> proveedor del gasto
@@ -116,6 +118,11 @@ const COLUMNAS: Columna[] = [
     valor: (f) => fechaCorta(f.fecha_inicio),
   },
   {
+    titulo: "FECHA DEL GASTO",
+    ancho: 15,
+    valor: (f) => fechaCorta(f.fecha),
+  },
+  {
     titulo: "FECHA DE PAGO",
     ancho: 14,
     valor: (f) => fechaPagoTexto(f.fecha_pago),
@@ -128,9 +135,11 @@ const COLUMNAS: Columna[] = [
   {
     titulo: "MES",
     ancho: 11,
+    // El mes es el del GASTO: es el criterio con el que se imputa el dinero
+    // en el balance, asi que las dos cifras cuadran.
     valor: (f) =>
-      f.fecha_inicio
-        ? dayjs(f.fecha_inicio).locale("es").format("MMMM").toUpperCase()
+      f.fecha
+        ? dayjs(f.fecha).locale("es").format("MMMM").toUpperCase()
         : "",
   },
   {

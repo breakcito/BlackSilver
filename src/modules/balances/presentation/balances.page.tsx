@@ -66,10 +66,17 @@ export const BalancesPage = () => {
         onRecargar={cargar}
       />
 
-      <div className="grid grid-cols-5 gap-4">
+      <div className="grid grid-cols-8 gap-4">
         {/* ── Resultado, una ficha por moneda ────────────────────────── */}
-        <div className="mt-2 flex flex-col gap-3">
-          <Text fw={800} size="lg" c={"gray.5"} className="uppdercase text-center tracking-widest">RESULTADOS</Text>
+        <div className="mt-2 col-span-2 flex flex-col gap-3">
+          <Text
+            fw={800}
+            size="lg"
+            c={"gray.5"}
+            className="uppdercase text-center tracking-widest"
+          >
+            RESULTADOS
+          </Text>
           <BalancesKpis
             resumenes={resumenPorMoneda}
             etiquetaPeriodo={etiquetaMes(mes, anio)}
@@ -82,7 +89,7 @@ export const BalancesPage = () => {
         </div>
 
         {/* ── Detalle ────────────────────────────────────────────────── */}
-        <div className="col-span-4">
+        <div className="col-span-6">
           <Tabs
             value={tab}
             onChange={setTab}
