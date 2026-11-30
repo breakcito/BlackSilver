@@ -235,6 +235,23 @@ export interface RES_PendientesAtencion {
     almacen: string | null;
     cantidad: number;
   }[];
+  /** Items que esperan accion, con el producto y la cantidad pedida. */
+  items: {
+    tipo: string;
+    correlativo: string | null;
+    etapa: string;
+    id_producto: number;
+    producto: string;
+    es_auditable: boolean;
+    cantidad_solicitada_base: number;
+    cantidad_entregada_base: number;
+    /** Unidad base del producto (KG, GL, LT...). */
+    unidad: string | null;
+    id_almacen: number | null;
+    almacen: string | null;
+    premura: string | null;
+    fecha_entrega_requerida: string | null;
+  }[];
   vencidos: {
     tipo: string;
     correlativo: string | null;
@@ -256,48 +273,45 @@ export interface RES_PendientesAtencion {
   error?: string;
 }
 
-/* ── Indicador 9: costo de mantenimiento ────────────────────────────── */
+/* ── Serie mensual del balance (tendencia) ─────────────────────────── */
 
-export interface RES_MantenimientoCosto {
-  id_mantenimiento: number;
-  id_activo_fijo: number;
-  activo_correlativo: string | null;
-  activo_producto: string;
-  fecha_hora_mantenimiento: string;
-  costo_mano_obra: number;
-  costo_otros_gastos: number;
-  costo_insumos: number;
-  costo_total: number;
+export interface RES_OrigenSerie {
+  /** Codigo del origen: "COMPRA_CARBON". */
+  origen: string;
+  ambito: string;
+  /** "INGRESO" | "EGRESO". */
+  tipo: string;
+  monto: number;
 }
 
-export interface RES_CostoMantenimiento {
-  mantenimientos: RES_MantenimientoCosto[];
-  por_activo: {
-    id_activo_fijo: number;
-    activo_correlativo: string | null;
-    activo_producto: string;
-    cantidad: number;
-    costo_total: number;
-  }[];
-  resumen: {
-    cantidad: number;
-    costo_mano_obra: number;
-    costo_otros_gastos: number;
-    costo_insumos: number;
-    costo_total: number;
-    costo_promedio: number;
-  };
-  error?: string;
+export interface RES_PuntoSerie {
+  /** Mes en formato "YYYY-MM". */
+  mes: string;
+  /** "Soles" | "Dólares". */
+  moneda: string;
+  ingresos: number;
+  egresos: number;
+  resultado: number;
+  /** De donde salio la plata ese mes: lo que muestra el tooltip. */
+  origenes: RES_OrigenSerie[];
+}
+
+export interface RES_SerieDashboard {
+  /** Cantidad de meses de la ventana. */
+  meses: number;
+  desde: string;
+  hasta: string;
+  /** Un punto por mes y moneda. */
+  series: RES_PuntoSerie[];
 }
 
 /* ── Payload completo ───────────────────────────────────────────────── */
 
 export interface RES_Dashboard {
-  /** Periodo de cada indicador con fecha. */
+  /** Periodo de cada indicador de FLUJO, con fecha. */
   periodos: {
     balance: RES_PeriodoDashboard;
     cobros: RES_PeriodoDashboard;
-    costo: RES_PeriodoDashboard;
     compras: RES_PeriodoDashboard;
   };
   stock_critico: RES_StockCritico;
@@ -306,5 +320,4 @@ export interface RES_Dashboard {
   compras_pendientes: RES_ComprasPendientes;
   cobros_pendientes: RES_CobrosPendientes;
   pendientes_atencion: RES_PendientesAtencion;
-  costo_mantenimiento: RES_CostoMantenimiento;
 }

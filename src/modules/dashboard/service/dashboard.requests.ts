@@ -9,7 +9,7 @@ export interface RangoFechasDashboard {
 /**
  * Parametros que pide el dashboard.
  *
- * Cada indicador con fecha tiene su propio periodo: el balance puede mirar
+ * Cada indicador de FLUJO tiene su propio periodo: el balance puede mirar
  * un mes y las compras otro. Los indicadores de ESTADO (stock critico,
  * mantenimiento y pendientes de atencion) no llevan periodo, porque son una
  * foto del ahora.
@@ -17,6 +17,5 @@ export interface RangoFechasDashboard {
 export interface REQ_Dashboard {
   balance: RangoFechasDashboard;
   cobros: RangoFechasDashboard;
-  costo: RangoFechasDashboard;
   compras: RangoFechasDashboard;
 }

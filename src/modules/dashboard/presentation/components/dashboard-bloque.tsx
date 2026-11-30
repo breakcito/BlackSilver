@@ -3,26 +3,8 @@ import { Text } from "@mantine/core";
 
 import { TONOS, type ITonoDashboard } from "../dashboard-paleta";
 
-/**
- * Que filtros mueven un bloque.
- *
- * - `periodo`: el bloque se mide sobre el mes elegido.
- * - `estado`: el bloque es una foto del ahora y NO depende del periodo.
- *
- * El alcance por almacen no aparece aqui: cada bloque con almacen muestra
- * sus propios chips de filtro, que son a la vez el desglose y el filtro.
- */
-export type TAlcance = "periodo" | "estado";
-
-const ALCANCES: Record<TAlcance, { texto: string; tono: ITonoDashboard }> = {
-  periodo: { texto: "Periodo", tono: TONOS.indigo },
-  estado: { texto: "Estado actual", tono: TONOS.gray },
-};
-
 interface Props {
   titulo: string;
-  /** Filtros que afectan a este bloque. */
-  alcances: TAlcance[];
   /** Texto de apoyo bajo el titulo. */
   descripcion?: string;
   /** Contador destacado a la derecha. */
@@ -32,60 +14,57 @@ interface Props {
   loading?: boolean;
   /** Acciones a la derecha del encabezado. */
   acciones?: ReactNode;
+  /** Pie del bloque: la aclaracion que evita una lectura equivocada. */
+  nota?: ReactNode;
+  /** Ancho dentro de la grilla del dashboard. */
+  className?: string;
   children: ReactNode;
 }
 
 /**
- * Contenedor de un indicador.
+ * Contenedor de un bloque del dashboard.
  *
  * Todos los bloques comparten la misma envoltura para que la pantalla se lea
  * como una sola pieza: mismo borde, mismo fondo, mismo encabezado.
+ *
+ * El encabezado es sobrio a proposito: titulo, que es, y a la derecha lo
+ * que se puede cambiar o comparar. Sin etiquetas de alcance ni notas
+ * repetidas: la descripcion de una linea ya dice de que periodo habla el
+ * bloque.
  */
 export const DashboardBloque = ({
   titulo,
-  alcances,
   descripcion,
   contador,
   tono = TONOS.gray,
   loading = false,
   acciones,
+  nota,
+  className,
   children,
 }: Props) => (
-  <section className="flex flex-col rounded-2xl border border-zinc-800 bg-zinc-900/40 backdrop-blur-sm">
-    <header className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-800 px-4 py-3">
+  <section
+    className={`flex flex-col overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40 backdrop-blur-sm transition-colors hover:border-zinc-700/70 ${className ?? ""}`}
+  >
+    <header className="flex flex-wrap items-start justify-between gap-2 border-b border-zinc-800/80 px-3 py-2">
       <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-2">
-          <Text
-            size="sm"
-            fw={700}
-            className="tracking-tight text-zinc-100"
-          >
-            {titulo}
-          </Text>
-
-          {alcances.map((alcance) => (
-            <span
-              key={alcance}
-              className={`rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em] ${ALCANCES[alcance].tono.suave} ${ALCANCES[alcance].tono.texto}`}
-            >
-              {ALCANCES[alcance].texto}
-            </span>
-          ))}
-        </div>
+        <Text size="sm" fw={700} className="tracking-tight text-zinc-100">
+          {titulo}
+        </Text>
 
         {descripcion && (
-          <Text size="xs" className="mt-1 text-zinc-400">
+          <Text size="xs" className="mt-0.5 truncate text-zinc-400">
             {descripcion}
           </Text>
         )}
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex shrink-0 items-center gap-2">
         {acciones}
 
         {contador !== null && contador !== undefined && (
           <span
-            className={`rounded-xl px-2.5 py-1 text-sm font-extrabold tabular-nums ${tono.suave} ${tono.texto}`}
+            className={`rounded-lg px-2 py-0.5 text-sm font-extrabold tabular-nums ${tono.suave} ${tono.texto}`}
           >
             {contador}
           </span>
@@ -94,9 +73,17 @@ export const DashboardBloque = ({
     </header>
 
     <div
-      className={`flex-1 px-4 py-3 transition-opacity ${loading ? "opacity-40" : ""}`}
+      className={`flex-1 px-3 py-2.5 transition-opacity ${loading ? "opacity-40" : ""}`}
     >
       {children}
     </div>
+
+    {nota && (
+      <footer className="border-t border-zinc-800/80 px-3 py-1.5">
+        <Text size="10px" className="leading-relaxed text-zinc-500">
+          {nota}
+        </Text>
+      </footer>
+    )}
   </section>
 );

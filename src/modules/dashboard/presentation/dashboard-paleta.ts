@@ -1,24 +1,47 @@
 /**
  * Paleta semantica del dashboard.
  *
- * El dashboard usa una sola escala de color para que los siete indicadores
- * se lean como una sola pantalla y no como siete widgets distintos:
+ * El dashboard usa una escala corta de color para que los indicadores se
+ * lean como una sola pantalla y no como ocho widgets distintos:
  *
- * - `teal`   verde: lo que sale bien. Ingresos, mineral, resultado positivo.
- * - `red`    rojo: lo que sale mal. Egresos, vencido, sin stock, resultado negativo.
+ * - `lime`   verde claro: lo que sale bien. Ingresos, mineral, resultado
+ *            positivo. Se evita el verde jade (`teal`): el jade en fondo
+ *            oscuro se confunde con el cian de la informacion general.
+ * - `red`    rojo: lo que sale mal. Egresos, vencido, sin stock, resultado
+ *            negativo.
  * - `yellow` ambar: la atencion del momento. Critico, proximo a caer.
- * - `indigo` azul: lo informativo y la accion del usuario.
- * - `violet` morado: el ambito carbon (contrasta con el teal del mineral).
- * - `pink`   rosa: la cartera por cobrar.
+ * - `cyan`   celeste: informacion general, movimientos y tendencias.
+ * - `indigo` azul: la accion del usuario (controles, filtros, enlaces).
+ * - `violet` morado: las categorias y visualizaciones comparativas.
+ * - `pink`   rosado: la cartera por cobrar.
  * - `gray`   neutro: contexto sin juicio (comparativos, estados inactivos).
  *
  * Los nombres de chip son de la paleta de Mantine v8 (`violet`, no `purple`).
  * Los de texto y relleno son de Tailwind.
+ *
+ * IMPORTANTE: las clases de Tailwind van ESCRITAS una por una, no
+ * construidas con plantillas. Tailwind v4 escanea el codigo fuente en
+ * busca de clases literales: un `text-${color}-300` no genera nada y el
+ * texto se queda invisible. Por eso cada tono declara sus clases
+ * completas.
+ *
+ * Las tarjetas hero llevan fondo DEGRADADO y por eso su texto no siempre es
+ * blanco: sobre verde claro y amarillo el texto oscuro contrasta mas y se
+ * lee mejor. `textoSobre` dice cual usar en cada caso.
  */
 
 export interface ITonoDashboard {
   /** Color de Mantine para `Badge` y `color`. */
-  chip: "teal" | "red" | "yellow" | "indigo" | "violet" | "pink" | "gray";
+  chip:
+    | "teal"
+    | "red"
+    | "yellow"
+    | "indigo"
+    | "violet"
+    | "pink"
+    | "lime"
+    | "cyan"
+    | "gray";
   /** Clase de Tailwind para el texto. */
   texto: string;
   /** Clase de Tailwind para un punto solido. */
@@ -27,43 +50,118 @@ export interface ITonoDashboard {
   barra: string;
   /** Clase de Tailwind para el fondo suave del chip. */
   suave: string;
+  /** Degradado de fondo para una tarjeta hero. */
+  degradado: string;
+  /**
+   * Color del texto sobre el degradado.
+   *
+   * "claro" para fondos oscuros (blanco), "oscuro" para los degradados
+   * claros (verde claro y amarillo), donde el blanco no llegaria a 4.5:1.
+   */
+  textoSobre: "claro" | "oscuro";
 }
 
-const tono = (
-  chip: ITonoDashboard["chip"],
-  color: string,
-): ITonoDashboard => ({
-  chip,
-  texto: `text-${color}-300`,
-  punto: `bg-${color}-500`,
-  barra: `bg-${color}-500/70`,
-  suave: `bg-${color}-500/10`,
-});
-
 export const TONOS = {
-  teal: tono("teal", "teal"),
-  red: tono("red", "red"),
-  yellow: tono("yellow", "yellow"),
-  indigo: tono("indigo", "indigo"),
-  violet: tono("violet", "violet"),
-  pink: tono("pink", "pink"),
-  gray: tono("gray", "zinc"),
+  lime: {
+    chip: "lime",
+    texto: "text-lime-300",
+    punto: "bg-lime-500",
+    barra: "bg-lime-500/70",
+    suave: "bg-lime-500/10",
+    degradado: "from-lime-400 to-lime-600",
+    textoSobre: "oscuro",
+  },
+  red: {
+    chip: "red",
+    texto: "text-red-300",
+    punto: "bg-red-500",
+    barra: "bg-red-500/70",
+    suave: "bg-red-500/10",
+    degradado: "from-red-700 to-red-900",
+    textoSobre: "claro",
+  },
+  yellow: {
+    chip: "yellow",
+    texto: "text-yellow-300",
+    punto: "bg-yellow-500",
+    barra: "bg-yellow-500/70",
+    suave: "bg-yellow-500/10",
+    degradado: "from-yellow-300 to-yellow-500",
+    textoSobre: "oscuro",
+  },
+  cyan: {
+    chip: "cyan",
+    texto: "text-cyan-300",
+    punto: "bg-cyan-500",
+    barra: "bg-cyan-500/70",
+    suave: "bg-cyan-500/10",
+    degradado: "from-cyan-700 to-cyan-900",
+    textoSobre: "claro",
+  },
+  indigo: {
+    chip: "indigo",
+    texto: "text-indigo-300",
+    punto: "bg-indigo-500",
+    barra: "bg-indigo-500/70",
+    suave: "bg-indigo-500/10",
+    degradado: "from-indigo-600 to-indigo-900",
+    textoSobre: "claro",
+  },
+  violet: {
+    chip: "violet",
+    texto: "text-violet-300",
+    punto: "bg-violet-500",
+    barra: "bg-violet-500/70",
+    suave: "bg-violet-500/10",
+    degradado: "from-violet-600 to-violet-900",
+    textoSobre: "claro",
+  },
+  pink: {
+    chip: "pink",
+    texto: "text-pink-300",
+    punto: "bg-pink-500",
+    barra: "bg-pink-500/70",
+    suave: "bg-pink-500/10",
+    degradado: "from-pink-600 to-pink-900",
+    textoSobre: "claro",
+  },
+  teal: {
+    chip: "teal",
+    texto: "text-teal-300",
+    punto: "bg-teal-500",
+    barra: "bg-teal-500/70",
+    suave: "bg-teal-500/10",
+    degradado: "from-teal-600 to-teal-900",
+    textoSobre: "claro",
+  },
+  gray: {
+    chip: "gray",
+    texto: "text-zinc-300",
+    punto: "bg-zinc-500",
+    barra: "bg-zinc-500/70",
+    suave: "bg-zinc-500/10",
+    degradado: "from-zinc-700 to-zinc-900",
+    textoSobre: "claro",
+  },
 } satisfies Record<string, ITonoDashboard>;
 
-/** Ingresos, resultado positivo, mineral. */
-export const TONO_INGRESO = TONOS.teal;
-/** Egresos y resultado negativo. */
-export const TONO_EGRESO = TONOS.red;
-/** Atencion del momento: critico, por vencer. */
-export const TONO_ATENCION = TONOS.yellow;
-/** Informativo y accionables. */
-export const TONO_PRIMARIO = TONOS.indigo;
-/** Ambito carbon. */
-export const TONO_CARBON = TONOS.violet;
-/** Cartera por cobrar. */
-export const TONO_ROSA = TONOS.pink;
-/** Contexto sin juicio. */
-export const TONO_NEUTRO = TONOS.gray;
+/**
+ * Punto de color de un tono, para las leyendas propias.
+ *
+ * Mapa literal (no una plantilla): Tailwind v4 escanea el fuente en busca
+ * de clases literales y no genera las que se arman en tiempo de ejecucion.
+ */
+export const PUNTO_TONO: Record<string, string> = {
+  lime: "bg-lime-500",
+  red: "bg-red-500",
+  yellow: "bg-yellow-500",
+  cyan: "bg-cyan-500",
+  indigo: "bg-indigo-500",
+  violet: "bg-violet-500",
+  pink: "bg-pink-500",
+  teal: "bg-teal-500",
+  gray: "bg-zinc-500",
+};
 
 /**
  * Tono de un item de stock critico.
@@ -78,13 +176,13 @@ export const tonoStock = (estado: string): ITonoDashboard =>
  * Tono de una alerta de mantenimiento.
  *
  * "Vencido" ya supero el umbral (rojo), "Critico" esta a punto (ambar) y
- * "Proximo" todavia tiene margen (azul informativo). Una dimension que esta
- * en "OK" es neutra: no compite visualmente con la que si aprieta.
+ * "Proximo" todavia tiene margen (celeste). Una dimension que esta en "OK"
+ * es neutra: no compite visualmente con la que si aprieta.
  */
 export const tonoMantenimiento = (nivel: string): ITonoDashboard => {
   if (nivel === "Vencido") return TONOS.red;
   if (nivel === "Crítico") return TONOS.yellow;
-  if (nivel === "Próximo") return TONOS.indigo;
+  if (nivel === "Próximo") return TONOS.cyan;
   return TONOS.gray;
 };
 
@@ -92,7 +190,7 @@ export const tonoMantenimiento = (nivel: string): ITonoDashboard => {
  * Tono de un comprobante pendiente de cobro.
  */
 export const tonoCobro = (estado: string): ITonoDashboard => {
-  if (estado === "En proceso de Pago") return TONOS.indigo;
+  if (estado === "En proceso de Pago") return TONOS.cyan;
   return TONOS.yellow;
 };
 
@@ -100,8 +198,8 @@ export const tonoCobro = (estado: string): ITonoDashboard => {
  * Tono de un item de orden de compra segun su estado de recepcion.
  */
 export const tonoRecepcion = (estado: string): ITonoDashboard => {
-  if (estado === "Recepción Completa") return TONOS.teal;
-  if (estado === "En Recepción") return TONOS.indigo;
+  if (estado === "Recepción Completa") return TONOS.lime;
+  if (estado === "En Recepción") return TONOS.cyan;
   return TONOS.yellow;
 };
 
@@ -110,8 +208,8 @@ export const tonoRecepcion = (estado: string): ITonoDashboard => {
  */
 export const tonoEtapa = (etapa: string): ITonoDashboard => {
   if (etapa === "Esperando Aprobación") return TONOS.yellow;
-  if (etapa === "Consultando a Logística") return TONOS.indigo;
-  if (etapa === "Aprobado por Logística") return TONOS.teal;
+  if (etapa === "Consultando a Logística") return TONOS.cyan;
+  if (etapa === "Aprobado por Logística") return TONOS.lime;
   if (etapa === "Solicitando Préstamo") return TONOS.violet;
   if (etapa === "En Despacho") return TONOS.pink;
   return TONOS.gray;
