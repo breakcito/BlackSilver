@@ -2,11 +2,14 @@ import { useMemo, useState } from "react";
 import {
   Alert,
   Button,
+  Divider,
   Group,
   NumberInput,
+  Paper,
   Select,
   SimpleGrid,
   Stack,
+  Text,
   TextInput,
 } from "@mantine/core";
 import { IconDeviceFloppy, IconPlus, IconX } from "@tabler/icons-react";
@@ -18,7 +21,12 @@ import type {
   FleteDespachoItem,
 } from "../../service/venta-mineral.responses";
 import { inputClasses } from "../components/input-classes";
-import { pesoGuiaToneladas } from "./calculos-despacho";
+import {
+  DEFAULTS_ROSA_HENRIQUEZ,
+  pesoGuiaToneladas,
+  round3,
+  RUC_TRANSPORTISTA_ROSA_HENRIQUEZ,
+} from "./calculos-despacho";
 
 interface Props {
   close: () => void;
@@ -33,6 +41,8 @@ interface Props {
     licencia_conductor: string | null;
     guia_remitente: string | null;
     peso_guia: number;
+    segunda_guia_remitente?: string | null;
+    peso_segunda_guia?: number | null;
     largo: number | null;
     ancho: number | null;
     alto: number | null;
@@ -43,11 +53,6 @@ interface Props {
 
 /**
  * Registro y edicion de un flete del despacho.
- *
- * El flete tiene dos bloques: los datos de la unidad (transportista, placa,
- * licencia y guia) y el ticket de balanza. El peso de la guia se propone
- * con la referencia de la operacion (50 kg por saco) y el peso neto sale del
- * bruto menos la tara.
  */
 export const ModalFlete = ({
   close,
@@ -74,6 +79,30 @@ export const ModalFlete = ({
       flete?.peso_guia ??
       (cantidadSacosDespacho ? pesoGuiaToneladas(cantidadSacosDespacho) : 0),
   );
+  const [segundaGuia, setSegundaGuia] = useState(
+    () => flete?.segunda_guia_remitente ?? "",
+  );
+
+  const pesoNetoBalanza = Number(flete?.peso_neto ?? 0);
+
+  const [pesoSegundaGuiaEditado, setPesoSegundaGuiaEditado] = useState(
+    () =>
+      flete?.peso_segunda_guia !== null &&
+      flete?.peso_segunda_guia !== undefined,
+  );
+  const [pesoSegundaGuia, setPesoSegundaGuia] = useState<number | string>(
+    () => {
+
+      if (pesoNetoBalanza > 0) {
+        return Math.max(
+          0,
+          round3(pesoNetoBalanza - (Number(flete?.peso_guia) || 0)),
+        );
+      }
+      return 0;
+    },
+  );
+
   const [largo, setLargo] = useState<number | string>(() => flete?.largo ?? 0);
   const [ancho, setAncho] = useState<number | string>(() => flete?.ancho ?? 0);
   const [alto, setAlto] = useState<number | string>(() => flete?.alto ?? 0);
@@ -91,6 +120,29 @@ export const ModalFlete = ({
     }).map((r) => r.item);
   }, [transportistas, busquedaTransportista]);
 
+  const handleTransportistaChange = (valor: string | null) => {
+    setIdTransportista(valor);
+    if (!valor) return;
+
+    const transp = transportistas.find((t) => String(t.id) === valor);
+    if (transp?.ruc?.trim() === RUC_TRANSPORTISTA_ROSA_HENRIQUEZ) {
+      setPlaca(DEFAULTS_ROSA_HENRIQUEZ.placa);
+      setLicencia(DEFAULTS_ROSA_HENRIQUEZ.licencia_conductor);
+      setLargo(DEFAULTS_ROSA_HENRIQUEZ.largo);
+      setAncho(DEFAULTS_ROSA_HENRIQUEZ.ancho);
+      setAlto(DEFAULTS_ROSA_HENRIQUEZ.alto);
+    }
+  };
+
+  const handlePesoGuiaChange = (valor: number | string) => {
+    setPesoGuia(valor);
+    if (esEdicion && !pesoSegundaGuiaEditado && pesoNetoBalanza > 0) {
+      setPesoSegundaGuia(
+        Math.max(0, round3(pesoNetoBalanza - (Number(valor) || 0))),
+      );
+    }
+  };
+
   const handleSubmit = async () => {
     setError(null);
 
@@ -100,6 +152,10 @@ export const ModalFlete = ({
       licencia_conductor: licencia.trim() || null,
       guia_remitente: guia.trim() || null,
       peso_guia: Number(pesoGuia) || 0,
+      segunda_guia_remitente: esEdicion
+        ? segundaGuia.trim().toUpperCase() || null
+        : undefined,
+      peso_segunda_guia: esEdicion ? Number(pesoSegundaGuia) || 0 : undefined,
       largo: Number(largo) || null,
       ancho: Number(ancho) || null,
       alto: Number(alto) || null,
@@ -138,7 +194,7 @@ export const ModalFlete = ({
             label: t.razon_social,
           }))}
           value={idTransportista}
-          onChange={setIdTransportista}
+          onChange={handleTransportistaChange}
           searchable
           searchValue={busquedaTransportista}
           onSearchChange={setBusquedaTransportista}
@@ -164,7 +220,7 @@ export const ModalFlete = ({
         </Button>
       </Group>
 
-      <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
+      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
         <TextInput
           label="Placa"
           placeholder="ABC-123"
@@ -185,36 +241,105 @@ export const ModalFlete = ({
           size="xs"
           radius="lg"
         />
-        <TextInput
-          label="1ra) Guía de Remisión"
-          placeholder="N. 000123"
-          value={guia}
-          onChange={(e) => setGuia(e.currentTarget.value.toUpperCase())}
-          disabled={saving}
-          classNames={inputClasses}
-          size="xs"
-          radius="lg"
-        />
       </SimpleGrid>
 
-      <SimpleGrid cols={{ base: 1, sm: 4 }} spacing="sm">
-        <NumberInput
-          label="Peso de la guia (tn)"
-          value={pesoGuia}
-          onChange={setPesoGuia}
-          fixedDecimalScale
-          hideControls
-          disabled={saving}
-          classNames={inputClasses}
-          size="xs"
-          radius="lg"
-          required
-        />
+      {/* Guias de remision */}
+      <SimpleGrid cols={{ base: 1, sm: esEdicion ? 2 : 1 }} spacing="sm">
+        <Paper
+          p="sm"
+          radius="md"
+          className="bg-zinc-900/50 border border-zinc-800/80"
+        >
+          <Text size="xs" fw={700} c="indigo.3" tt="uppercase" mb="xs">
+            1era Guía
+          </Text>
+          <Stack gap="xs">
+            <TextInput
+              label="Código de guía"
+              placeholder="N. 000123"
+              value={guia}
+              onChange={(e) => setGuia(e.currentTarget.value.toUpperCase())}
+              disabled={saving}
+              classNames={inputClasses}
+              size="xs"
+              radius="lg"
+            />
+            <NumberInput
+              label="Peso (tn)"
+              value={pesoGuia}
+              onChange={handlePesoGuiaChange}
+              hideControls
+              disabled={saving}
+              classNames={inputClasses}
+              size="xs"
+              radius="lg"
+              required
+            />
+          </Stack>
+        </Paper>
+
+        {esEdicion && (
+          <Paper
+            p="sm"
+            radius="md"
+            className="bg-zinc-900/50 border border-zinc-800/80"
+          >
+            <Group justify="space-between" mb="xs">
+              <Text size="xs" fw={700} c="cyan.3" tt="uppercase">
+                2da Guía
+              </Text>
+              {pesoNetoBalanza > 0 && (
+                <Text size="11px" c="gray">
+                  Peso neto: {pesoNetoBalanza} tn
+                </Text>
+              )}
+            </Group>
+            <Stack gap="xs">
+              <TextInput
+                label="Código de guía"
+                placeholder="GRR-000123"
+                value={segundaGuia}
+                onChange={(e) =>
+                  setSegundaGuia(e.currentTarget.value.toUpperCase())
+                }
+                disabled={saving}
+                classNames={inputClasses}
+                size="xs"
+                radius="lg"
+              />
+              <NumberInput
+                label="Peso (tn)"
+                value={pesoSegundaGuia}
+                onChange={(valor) => {
+                  setPesoSegundaGuiaEditado(true);
+                  setPesoSegundaGuia(valor);
+                }}
+                hideControls
+                disabled={saving}
+                classNames={inputClasses}
+                size="xs"
+                radius="lg"
+              />
+            </Stack>
+          </Paper>
+        )}
+      </SimpleGrid>
+
+      <Divider
+        label={
+          <span className="text-xs font-semibold uppercase tracking-wide">
+            Dimensiones de tolva
+          </span>
+        }
+        className="border-zinc-800"
+        labelPosition="left"
+      />
+
+      <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
         <NumberInput
           label="Largo (m)"
           value={largo}
           onChange={setLargo}
-          fixedDecimalScale
           hideControls
           disabled={saving}
           classNames={inputClasses}
@@ -225,7 +350,6 @@ export const ModalFlete = ({
           label="Ancho (m)"
           value={ancho}
           onChange={setAncho}
-          fixedDecimalScale
           hideControls
           disabled={saving}
           classNames={inputClasses}
@@ -236,7 +360,6 @@ export const ModalFlete = ({
           label="Alto (m)"
           value={alto}
           onChange={setAlto}
-          fixedDecimalScale
           hideControls
           disabled={saving}
           classNames={inputClasses}

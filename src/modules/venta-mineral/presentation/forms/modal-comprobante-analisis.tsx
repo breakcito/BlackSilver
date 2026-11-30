@@ -27,8 +27,9 @@ import type {
 } from "../../service/venta-mineral.responses";
 import { ComprobanteFormPanel } from "../components/comprobante-form-panel";
 import {
-  calcularImportes,
+  calcularImportesDesdeTotal,
   IGV_POR_DEFECTO,
+  round2,
 } from "./calculos-despacho";
 
 interface Props {
@@ -41,6 +42,7 @@ interface Props {
     codigo_comprobante: string;
     fecha_emision: string;
     con_detraccion: boolean;
+    es_autodetraible: boolean;
     porcentaje_detraccion: number;
     porcentaje_igv: number;
     id_analisis: number[];
@@ -93,6 +95,9 @@ export const ModalComprobanteAnalisis = ({
   const [conDetraccion, setConDetraccion] = useState(
     () => comprobante?.con_detraccion ?? true,
   );
+  const [esAutodetraible, setEsAutodetraible] = useState(
+    () => comprobante?.es_autodetraible ?? true,
+  );
   const [porcentajeDetraccion, setPorcentajeDetraccion] = useState<number | string>(
     () => comprobante?.porcentaje_detraccion ?? 10,
   );
@@ -106,13 +111,13 @@ export const ModalComprobanteAnalisis = ({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // Solo los analisis propios se facturan, y solo los que no estan en otro
-  // comprobante.
+  // Solo los analisis propios sin pago directo ni otro comprobante son facturables.
   const analisisFacturables = useMemo(
     () =>
       analisisDisponibles.filter(
         (a) =>
           ANALISIS_ES_FACTURABLE(a.asumido_por) &&
+          !a.id_pago_comprobante_analisis_despacho &&
           (!a.id_comprobante_analisis_despacho ||
             idsAnalisis.includes(a.id_analisis_laboratorio)),
       ),
@@ -171,23 +176,33 @@ export const ModalComprobanteAnalisis = ({
     [analisisFacturables, idsAnalisis],
   );
 
-  const subtotal = useMemo(
+  // El costo de servicio de analisis ya incluye IGV (es el total).
+  const totalBruto = useMemo(
     () =>
-      Math.round(
-        analisisMarcados.reduce((acc, a) => acc + (Number(a.costo_servicio) || 0), 0) *
-          100,
-      ) / 100,
+      round2(
+        analisisMarcados.reduce(
+          (acc, a) => acc + (Number(a.costo_servicio) || 0),
+          0,
+        ),
+      ),
     [analisisMarcados],
   );
 
   const importes = useMemo(
     () =>
-      calcularImportes(
-        subtotal,
+      calcularImportesDesdeTotal(
+        totalBruto,
         Number(porcentajeIgv) || 0,
         conDetraccion ? Number(porcentajeDetraccion) || 0 : 0,
+        conDetraccion && esAutodetraible,
       ),
-    [subtotal, porcentajeIgv, porcentajeDetraccion, conDetraccion],
+    [
+      totalBruto,
+      porcentajeIgv,
+      porcentajeDetraccion,
+      conDetraccion,
+      esAutodetraible,
+    ],
   );
 
   const handleToggle = (idAnalisis: number, marcado: boolean) => {
@@ -248,6 +263,7 @@ export const ModalComprobanteAnalisis = ({
       codigo_comprobante: codigo.trim().toUpperCase(),
       fecha_emision: fecha,
       con_detraccion: conDetraccion,
+      es_autodetraible: conDetraccion && esAutodetraible,
       porcentaje_detraccion: Number(porcentajeDetraccion) || 0,
       porcentaje_igv: Number(porcentajeIgv) || 0,
       id_analisis: idsAnalisis,
@@ -407,6 +423,8 @@ export const ModalComprobanteAnalisis = ({
         setFecha={setFecha}
         conDetraccion={conDetraccion}
         setConDetraccion={setConDetraccion}
+        esAutodetraible={esAutodetraible}
+        setEsAutodetraible={setEsAutodetraible}
         porcentajeDetraccion={porcentajeDetraccion}
         setPorcentajeDetraccion={setPorcentajeDetraccion}
         porcentajeIgv={porcentajeIgv}

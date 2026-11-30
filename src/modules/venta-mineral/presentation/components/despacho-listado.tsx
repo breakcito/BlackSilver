@@ -89,6 +89,10 @@ interface Props {
     despacho: DespachoMineralResumen,
     analisis: AnalisisLaboratorioItem,
   ) => void | Promise<unknown>;
+  onRegistrarPagoDirectoAnalisis: (
+    despacho: DespachoMineralResumen,
+    analisis?: AnalisisLaboratorioItem,
+  ) => void;
   onRegistrarLiquidacion: (despacho: DespachoMineralResumen) => void;
   onEditarLiquidacion: (
     despacho: DespachoMineralResumen,
@@ -136,6 +140,7 @@ export const DespachoListado = ({
   onRegistrarAnalisis,
   onEditarAnalisis,
   onEliminarAnalisis,
+  onRegistrarPagoDirectoAnalisis,
   onRegistrarLiquidacion,
   onEditarLiquidacion,
   onEliminarLiquidacion,
@@ -459,6 +464,9 @@ export const DespachoListado = ({
                   }
                   onEliminarAnalisis={(analisis) =>
                     onEliminarAnalisis(record, analisis)
+                  }
+                  onRegistrarPagoDirectoAnalisis={(analisis) =>
+                    onRegistrarPagoDirectoAnalisis(record, analisis)
                   }
                   onRegistrarLiquidacion={() => onRegistrarLiquidacion(record)}
                   onEditarLiquidacion={(liquidacion) =>

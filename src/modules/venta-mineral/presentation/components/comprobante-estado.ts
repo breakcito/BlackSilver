@@ -1,43 +1,52 @@
 import { EstadoComprobanteDespacho } from "../../../../shared/enums/venta-mineral/estado-comprobante-despacho";
 import type { ComprobanteDespachoItem } from "../../service/venta-mineral.responses";
-
-/**
- * Estado de pago de un comprobante de despacho.
- *
- * Vive fuera de los componentes porque lo consultan dos pantallas distintas:
- * la tarjeta del comprobante (los importes) y la cabecera de la factura de
- * analisis (el boton de pagar). La regla es una sola.
- */
+import { round2 } from "../forms/calculos-despacho";
 
 /**
  * Saldo pendiente de un comprobante: lo que falta por pagar.
  *
- * El neto y la detraccion son cuentas distintas (la detraccion se cobra al
- * fisco), asi que se miden por separado.
+ * Cuando el comprobante es autodetraible se paga el total completo sin
+ * separar detraccion; de lo contrario, el neto y la detraccion se miden por
+ * separado.
  */
 export const pendientesComprobante = (
   comprobante: ComprobanteDespachoItem,
-): { neto: number; detraccion: number } => ({
-  neto: Math.max(
-    0,
-    Number(comprobante.neto_a_pagar) - Number(comprobante.avance_neto),
-  ),
-  detraccion: Math.max(
-    0,
-    Number(comprobante.monto_detraccion_soles) -
-      Number(comprobante.avance_detraccion),
-  ),
-});
+): { neto: number; detraccion: number } => {
+  if (comprobante.es_autodetraible) {
+    return {
+      neto: Math.max(
+        0,
+        round2(Number(comprobante.total) - Number(comprobante.avance_neto)),
+      ),
+      detraccion: 0,
+    };
+  }
+
+  return {
+    neto: Math.max(
+      0,
+      round2(
+        Number(comprobante.neto_a_pagar) - Number(comprobante.avance_neto),
+      ),
+    ),
+    detraccion: Math.max(
+      0,
+      round2(
+        Number(comprobante.monto_detraccion_soles) -
+          Number(comprobante.avance_detraccion),
+      ),
+    ),
+  };
+};
 
 /**
  * El comprobante tiene saldo pendiente: admite un pago.
- *
- * Es la misma regla que habilita el boton "Pagar": el que la consulta es el
- * que decide si el pago se puede registrar.
+ * Si el estado ya es Pagado, nunca permite registrar mas pagos.
  */
 export const tieneSaldoPendiente = (comprobante: ComprobanteDespachoItem) => {
+  if (comprobante.estado === EstadoComprobanteDespacho.Pagado) return false;
   const { neto, detraccion } = pendientesComprobante(comprobante);
-  return neto > 0 || detraccion > 0;
+  return neto > 0.01 || detraccion > 0.01;
 };
 
 /** Color del estado del comprobante. */

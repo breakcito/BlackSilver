@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import {
+  ActionIcon,
   Alert,
   Badge,
   Button,
@@ -13,6 +14,7 @@ import {
   Text,
   TextInput,
   Textarea,
+  Tooltip,
 } from "@mantine/core";
 import {
   IconDeviceFloppy,
@@ -33,6 +35,10 @@ import type {
   LoteMineralDespachable,
 } from "../../service/venta-mineral.responses";
 import { inputClasses } from "../components/input-classes";
+import {
+  DEFAULTS_ROSA_HENRIQUEZ,
+  RUC_TRANSPORTISTA_ROSA_HENRIQUEZ,
+} from "./calculos-despacho";
 
 interface GastoFormItem {
   tipo_gasto: string;
@@ -182,6 +188,20 @@ export const ModalDespacho = ({
     }
   };
 
+  const handleTransportistaChange = (valor: string | null) => {
+    setIdTransportista(valor);
+    if (!valor) return;
+
+    const transp = transportistas.find((t) => String(t.id) === valor);
+    if (transp?.ruc?.trim() === RUC_TRANSPORTISTA_ROSA_HENRIQUEZ) {
+      setPlaca(DEFAULTS_ROSA_HENRIQUEZ.placa);
+      setLicencia(DEFAULTS_ROSA_HENRIQUEZ.licencia_conductor);
+      setLargo(DEFAULTS_ROSA_HENRIQUEZ.largo);
+      setAncho(DEFAULTS_ROSA_HENRIQUEZ.ancho);
+      setAlto(DEFAULTS_ROSA_HENRIQUEZ.alto);
+    }
+  };
+
   const handleSacosChange = (valor: number | string) => {
     setCantidadSacos(valor);
   };
@@ -254,7 +274,7 @@ export const ModalDespacho = ({
         </Alert>
       )}
 
-      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+      <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
         <Select
           label="Lote de mineral"
           placeholder="Selecciona el lote finalizado"
@@ -265,18 +285,20 @@ export const ModalDespacho = ({
           value={idLote}
           onChange={handleLoteChange}
           searchable
+          clearable
           searchValue={busquedaLote}
           onSearchChange={setBusquedaLote}
           nothingFoundMessage="Sin lotes despachables"
           comboboxProps={{ withinPortal: true }}
           disabled={saving || esEdicion}
+          className="col-span-1"
           classNames={inputClasses}
           size="xs"
           radius="lg"
           required
         />
 
-        <Group gap="xs" align="flex-end" wrap="nowrap">
+        <Group gap="xs" align="flex-end" wrap="nowrap" className="col-span-2">
           <Select
             label="Molino de destino"
             placeholder="Selecciona el molino"
@@ -292,6 +314,7 @@ export const ModalDespacho = ({
             nothingFoundMessage="Sin molinos registrados"
             comboboxProps={{ withinPortal: true }}
             disabled={saving}
+            clearable
             className="flex-1"
             classNames={inputClasses}
             size="xs"
@@ -312,7 +335,7 @@ export const ModalDespacho = ({
         </Group>
       </SimpleGrid>
 
-      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+      <SimpleGrid cols={{ base: 1, sm: 4 }} spacing="sm">
         <TextInput
           label="Fecha del despacho"
           type="date"
@@ -337,6 +360,22 @@ export const ModalDespacho = ({
           radius="lg"
           required
         />
+        <Textarea
+          label="Observaciones"
+          placeholder="Notas del despacho..."
+          value={observaciones}
+          onChange={(e) =>
+            setObservaciones(e.currentTarget.value.toUpperCase())
+          }
+          autosize
+          minRows={2}
+          maxRows={4}
+          disabled={saving}
+          className="col-span-2"
+          classNames={inputClasses}
+          size="xs"
+          radius="lg"
+        />
       </SimpleGrid>
 
       {/* ---------------- Flete ---------------- */}
@@ -357,67 +396,54 @@ export const ModalDespacho = ({
             }
             className="border-zinc-800"
             labelPosition="left"
-            mt={"xs"}
           />
 
-          <Group gap="xs" align="flex-end" wrap="nowrap">
-            <Select
-              label="Transportista"
-              placeholder="Selecciona el transportista"
-              data={transportistasVisibles.map((t) => ({
-                value: String(t.id),
-                label: t.razon_social,
-              }))}
-              value={idTransportista}
-              onChange={setIdTransportista}
-              searchable
-              searchValue={busquedaTransportista}
-              onSearchChange={setBusquedaTransportista}
-              nothingFoundMessage="Sin transportistas registrados"
-              comboboxProps={{ withinPortal: true }}
-              disabled={saving}
-              className="flex-1"
-              classNames={inputClasses}
-              size="xs"
-              radius="lg"
-              required
-            />
-            <Button
-              variant="light"
-              color="indigo"
-              size="xs"
-              radius="lg"
-              onClick={onRegistrarTransportista}
-              leftSection={<IconPlus size={14} />}
-              className="shrink-0"
+          <SimpleGrid cols={{ base: 1, sm: 4 }} spacing="sm">
+            <Group
+              gap="xs"
+              align="flex-end"
+              wrap="nowrap"
+              className="col-span-2"
             >
-              Nuevo transportista
-            </Button>
-          </Group>
+              <Select
+                label="Transportista"
+                placeholder="Selecciona el transportista"
+                data={transportistasVisibles.map((t) => ({
+                  value: String(t.id),
+                  label: t.razon_social,
+                }))}
+                value={idTransportista}
+                onChange={handleTransportistaChange}
+                searchable
+                clearable
+                searchValue={busquedaTransportista}
+                onSearchChange={setBusquedaTransportista}
+                nothingFoundMessage="Sin transportistas registrados"
+                comboboxProps={{ withinPortal: true }}
+                disabled={saving}
+                className="flex-1"
+                classNames={inputClasses}
+                size="xs"
+                radius="lg"
+                required
+              />
+              <Tooltip label="Nuevo transportista" withArrow>
+                <ActionIcon
+                  variant="light"
+                  color="indigo"
+                  size="md"
+                  radius="lg"
+                  onClick={onRegistrarTransportista}
+                  aria-label="Nuevo transportista"
+                  className="shrink-0"
+                >
+                  <IconPlus size={16} />
+                </ActionIcon>
+              </Tooltip>
+            </Group>
 
-          <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
             <TextInput
-              label="Placa"
-              placeholder="ABC-123"
-              value={placa}
-              onChange={(e) => setPlaca(e.currentTarget.value.toUpperCase())}
-              disabled={saving}
-              classNames={inputClasses}
-              size="xs"
-              radius="lg"
-            />
-            <TextInput
-              label="Licencia del conductor"
-              placeholder="Q12345678"
-              value={licencia}
-              onChange={(e) => setLicencia(e.currentTarget.value.toUpperCase())}
-              disabled={saving}
-              classNames={inputClasses}
-              size="xs"
-              radius="lg"
-            />
-            <TextInput
-              label="Guía de Remisión (1ra)"
+              label="1ra Guía de Remisión"
               placeholder="N. 000123"
               value={guia}
               onChange={(e) => setGuia(e.currentTarget.value.toUpperCase())}
@@ -426,11 +452,9 @@ export const ModalDespacho = ({
               size="xs"
               radius="lg"
             />
-          </SimpleGrid>
 
-          <SimpleGrid cols={{ base: 1, sm: 4 }} spacing="sm">
             <NumberInput
-              label="Peso de la 1ra guia (tn)"
+              label="1er Peso guia (tn)"
               value={pesoGuia}
               onChange={(valor) => {
                 setPesoGuia(valor);
@@ -442,6 +466,29 @@ export const ModalDespacho = ({
               size="xs"
               radius="lg"
               required
+            />
+          </SimpleGrid>
+
+          <SimpleGrid cols={{ base: 1, sm: 5 }} spacing="sm">
+            <TextInput
+              label="Placa"
+              placeholder="ABC-123"
+              value={placa}
+              onChange={(e) => setPlaca(e.currentTarget.value.toUpperCase())}
+              disabled={saving}
+              classNames={inputClasses}
+              size="xs"
+              radius="lg"
+            />
+            <TextInput
+              label="Nro. Licencia"
+              placeholder="Q12345678"
+              value={licencia}
+              onChange={(e) => setLicencia(e.currentTarget.value.toUpperCase())}
+              disabled={saving}
+              classNames={inputClasses}
+              size="xs"
+              radius="lg"
             />
             <NumberInput
               label="Largo (m)"
@@ -477,14 +524,6 @@ export const ModalDespacho = ({
               radius="lg"
             />
           </SimpleGrid>
-
-          <div className="mt-1">
-            <MultiFilePicker
-              label="Evidencias del flete"
-              files={archivos}
-              onFilesChange={setArchivos}
-            />
-          </div>
         </>
       )}
 
@@ -506,9 +545,9 @@ export const ModalDespacho = ({
           />
 
           <Group justify="space-between">
-            <Text size="xs" c="dimmed">
-              Winches y winchadores. Opcional: tambien se pueden agregar
-              despues.
+            <Text size="xs" c="gray">
+              Winches, winchadores y viáticos. Opcional: tambien se pueden
+              agregar despues.
             </Text>
             <Button
               variant="light"
@@ -554,6 +593,7 @@ export const ModalDespacho = ({
                       }
                       allowDeselect={false}
                       disabled={saving}
+                      clearable
                       className="w-40 shrink-0"
                       classNames={inputClasses}
                       size="xs"
@@ -621,22 +661,16 @@ export const ModalDespacho = ({
               </Group>
             </Stack>
           )}
+
+          <div className="mt-1">
+            <MultiFilePicker
+              label="Evidencias del Despacho"
+              files={archivos}
+              onFilesChange={setArchivos}
+            />
+          </div>
         </>
       )}
-
-      <Textarea
-        label="Observaciones"
-        placeholder="Notas del despacho..."
-        value={observaciones}
-        onChange={(e) => setObservaciones(e.currentTarget.value.toUpperCase())}
-        autosize
-        minRows={2}
-        maxRows={4}
-        disabled={saving}
-        classNames={inputClasses}
-        size="xs"
-        radius="lg"
-      />
 
       <Group justify="flex-end" gap="sm">
         <Button

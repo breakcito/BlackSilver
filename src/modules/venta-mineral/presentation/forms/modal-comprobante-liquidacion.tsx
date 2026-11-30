@@ -35,6 +35,7 @@ interface Props {
     fecha_emision: string;
     tipo_cambio: number;
     con_detraccion: boolean;
+    es_autodetraible: boolean;
     porcentaje_detraccion: number;
     porcentaje_igv: number;
     id_liquidacion_mineral: number;
@@ -73,6 +74,9 @@ export const ModalComprobanteLiquidacion = ({
   const [conDetraccion, setConDetraccion] = useState(
     () => comprobante?.con_detraccion ?? true,
   );
+  const [esAutodetraible, setEsAutodetraible] = useState(
+    () => comprobante?.es_autodetraible ?? false,
+  );
   const [idLiquidacion, setIdLiquidacion] = useState<string | null>(() =>
     comprobante?.id_liquidacion_mineral
       ? String(comprobante.id_liquidacion_mineral)
@@ -104,12 +108,15 @@ export const ModalComprobanteLiquidacion = ({
         Number(porcentajeIgv) || 0,
         conDetraccion ? Number(porcentajeDetraccion) || 0 : 0,
         tipoCambioNum,
+        conDetraccion && esAutodetraible,
+        true,
       ),
     [
       liquidacionSeleccionada,
       porcentajeIgv,
       porcentajeDetraccion,
       conDetraccion,
+      esAutodetraible,
       tipoCambioNum,
     ],
   );
@@ -140,6 +147,7 @@ export const ModalComprobanteLiquidacion = ({
       fecha_emision: fecha,
       tipo_cambio: tipoCambioNum,
       con_detraccion: conDetraccion,
+      es_autodetraible: conDetraccion && esAutodetraible,
       porcentaje_detraccion: Number(porcentajeDetraccion) || 0,
       porcentaje_igv: Number(porcentajeIgv) || 0,
       id_liquidacion_mineral: Number(idLiquidacion),
@@ -174,7 +182,7 @@ export const ModalComprobanteLiquidacion = ({
           placeholder="Selecciona la liquidacion"
           data={liquidacionesDisponibles.map((l) => ({
             value: String(l.id_liquidacion_mineral),
-            label: `${l.codigo_liquidacion ?? "Sin codigo"} · ${l.elemento_quimico} · ${l.cliente ?? "sin cliente"}`,
+            label: `${l.codigo_liquidacion ?? "Sin codigo"} · ${(l.detalles ?? []).map((d) => d.elemento_quimico).join(", ") || "Sin elementos"} · ${l.cliente ?? "sin cliente"}`,
           }))}
           value={idLiquidacion}
           onChange={setIdLiquidacion}
@@ -218,6 +226,8 @@ export const ModalComprobanteLiquidacion = ({
         setFecha={setFecha}
         conDetraccion={conDetraccion}
         setConDetraccion={setConDetraccion}
+        esAutodetraible={esAutodetraible}
+        setEsAutodetraible={setEsAutodetraible}
         porcentajeDetraccion={porcentajeDetraccion}
         porcentajeIgv={porcentajeIgv}
         importes={importes}

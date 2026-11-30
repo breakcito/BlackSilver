@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import {
+  ActionIcon,
   Alert,
+  Badge,
   Button,
   Divider,
   Group,
@@ -12,12 +14,24 @@ import {
   Text,
   TextInput,
   Textarea,
+  Tooltip,
 } from "@mantine/core";
-import { IconDeviceFloppy, IconX } from "@tabler/icons-react";
+import {
+  IconDeviceFloppy,
+  IconPlus,
+  IconTrash,
+  IconX,
+} from "@tabler/icons-react";
 import dayjs from "dayjs";
 import { formatNumber } from "../../../../shared/functions/formatNumber";
+import { getCoincidencias } from "../../../../shared/functions/get-coincidencias";
 import { ElementoQuimicoMineral } from "../../../../shared/enums/venta-mineral/elemento-quimico-mineral";
-import { Schema_Liquidacion } from "../../service/venta-mineral.requests";
+import { UnidadMedidaLeyMineral } from "../../../../shared/enums/venta-mineral/unidad-medida-ley-mineral";
+import { UnidadMedidaPrecioMineral } from "../../../../shared/enums/venta-mineral/unidad-medida-precio-mineral";
+import {
+  Schema_Liquidacion,
+  type RegistrarLiquidacionRequest,
+} from "../../service/venta-mineral.requests";
 import type {
   FleteDespachoItem,
   LiquidacionMineralItem,
@@ -25,140 +39,234 @@ import type {
 import { inputClasses } from "../components/input-classes";
 import {
   calcularImportesLiquidacion,
+  calcularPagableElemento,
   DETRACCION_ESTANDAR_POR_DEFECTO,
   IGV_POR_DEFECTO,
+  MERMA_POR_DEFECTO,
+  round2,
+  round3,
 } from "./calculos-despacho";
 
 /** La liquidacion se registra en DOLARES. */
 const SIMBOLO = "$";
 
+interface DetalleFormItem {
+  elemento_quimico: string;
+  ley_elemento: number | string;
+  unidad_medida: string;
+  precio: number | string;
+  unidad_medida_precio: string;
+  pagable: number | string;
+}
+
+const crearDetalleVacio = (
+  elemento: string = ElementoQuimicoMineral.Plata,
+): DetalleFormItem => ({
+  elemento_quimico: elemento,
+  ley_elemento: 0,
+  unidad_medida:
+    elemento === ElementoQuimicoMineral.Oro ||
+    elemento === ElementoQuimicoMineral.Plata
+      ? UnidadMedidaLeyMineral.Gramos
+      : UnidadMedidaLeyMineral.Porcentaje,
+  precio: 0,
+  unidad_medida_precio:
+    elemento === ElementoQuimicoMineral.Oro ||
+    elemento === ElementoQuimicoMineral.Plata
+      ? UnidadMedidaPrecioMineral.Onzas
+      : UnidadMedidaPrecioMineral.Toneladas,
+  pagable: 0,
+});
+
 interface Props {
   close: () => void;
   clientes: { id_cliente: number; razon_social: string }[];
-  /**
-   * Flete del despacho. Sus pesos de balanza (bruto y tara) precargan los
-   * pesos de la liquidacion: el usuario puede modificarlos.
-   */
+  /** Flete del despacho: su peso neto de balanza precarga el peso humedo (TMHN). */
   flete?: FleteDespachoItem | null;
   /** Si viene informada, el modal edita esa liquidacion. */
   liquidacion?: LiquidacionMineralItem | null;
-  onGuardar: (payload: {
-    id_cliente: number;
-    codigo_liquidacion: string;
-    elemento_quimico: string;
-    fecha_liquidacion: string;
-    peso_humedo: number;
-    tara: number | null;
-    porcentaje_humedad: number | null;
-    merma: number | null;
-    ley_elemento: number | null;
-    porcentaje_recuperacion: number | null;
-    total_deducciones: number | null;
-    valor_por_tonelada: number;
-    porcentaje_igv: number | null;
-    porcentaje_detraccion: number | null;
-    observaciones: string | null;
-  }) => Promise<boolean>;
+  /** Ultima liquidacion registrada del despacho (para precargar al crear una nueva). */
+  ultimaLiquidacion?: LiquidacionMineralItem | null;
+  onGuardar: (payload: RegistrarLiquidacionRequest) => Promise<boolean>;
 }
 
 /**
- * Registro y edicion de una liquidacion de mineral.
- *
- * La liquidacion se registra POR ELEMENTO QUIMICO (oro, plata, cobre, zinc,
- * arsenico, hierro o plomo). Los pesos se precargan con los del ticket de
- * balanza del flete y el usuario puede ajustarlos.
- *
- * Todos los importes van en DOLARES.
+ * Registro y edicion de una liquidacion de mineral con sus elementos pagables.
  */
 export const ModalLiquidacion = ({
   close,
   clientes,
   flete,
   liquidacion,
+  ultimaLiquidacion,
   onGuardar,
 }: Props) => {
   const esEdicion = Boolean(liquidacion);
+  const base = liquidacion ?? ultimaLiquidacion ?? null;
 
   const [idCliente, setIdCliente] = useState<string | null>(() =>
-    liquidacion?.id_cliente ? String(liquidacion.id_cliente) : null,
+    base?.id_cliente ? String(base.id_cliente) : null,
   );
+  const [busquedaCliente, setBusquedaCliente] = useState("");
   const [codigo, setCodigo] = useState(
     () => liquidacion?.codigo_liquidacion ?? "",
-  );
-  const [elemento, setElemento] = useState<string>(
-    () => liquidacion?.elemento_quimico ?? ElementoQuimicoMineral.Oro,
   );
   const [fecha, setFecha] = useState(() =>
     liquidacion?.fecha_liquidacion
       ? dayjs(liquidacion.fecha_liquidacion).format("YYYY-MM-DD")
       : dayjs().format("YYYY-MM-DD"),
   );
+  const [fechaFijacion, setFechaFijacion] = useState(() =>
+    base?.fecha_fijacion ? dayjs(base.fecha_fijacion).format("YYYY-MM-DD") : "",
+  );
 
-  /* ---------------- Pesos ----------------
-   *
-   * Se precargan con el ticket de balanza del flete (peso bruto y tara).
-   * El peso neto siempre se deriva: es el bruto menos la tara (y la humedad
-   * y la merma, si el usuario las digita).
-   */
+  /* ---------------- Pesos ---------------- */
   const [pesoHumedo, setPesoHumedo] = useState<number | string>(() => {
-    if (liquidacion) return liquidacion.peso_humedo ?? 0;
-    return Number(flete?.peso_bruto ?? 0);
-  });
-  const [tara, setTara] = useState<number | string>(() => {
-    if (liquidacion) return liquidacion.tara ?? 0;
-    return Number(flete?.tara ?? 0);
+    if (base) return base.peso_humedo ?? 0;
+    const pesoNeto = Number(flete?.peso_neto ?? 0);
+    return pesoNeto > 0 ? pesoNeto : Number(flete?.peso_guia ?? 0);
   });
   const [porcentajeHumedad, setPorcentajeHumedad] = useState<number | string>(
-    () => liquidacion?.porcentaje_humedad ?? 0,
+    () => base?.porcentaje_humedad ?? 0,
   );
+  const [pesoSecoEditado, setPesoSecoEditado] = useState(() => Boolean(base));
+  const [pesoSecoManual, setPesoSecoManual] = useState<number | string>(() => {
+    if (base) return base.peso_seco ?? 0;
+    const ph = Number(flete?.peso_neto ?? 0) || Number(flete?.peso_guia ?? 0);
+    return round3(ph);
+  });
   const [merma, setMerma] = useState<number | string>(
-    () => liquidacion?.merma ?? 0,
+    () => base?.merma ?? MERMA_POR_DEFECTO,
   );
-  const [ley, setLey] = useState<number | string>(
-    () => liquidacion?.ley_elemento ?? 0,
-  );
-  const [porcentajeRecuperacion, setPorcentajeRecuperacion] = useState<
-    number | string
-  >(() => liquidacion?.porcentaje_recuperacion ?? 0);
 
-  /* ---------------- Valor ---------------- */
+  /* ---------------- Elementos (detalles) ---------------- */
+  const [detalles, setDetalles] = useState<DetalleFormItem[]>(() => {
+    if (base?.detalles && base.detalles.length > 0) {
+      return base.detalles.map((d) => ({
+        elemento_quimico: d.elemento_quimico,
+        ley_elemento: d.ley_elemento ?? 0,
+        unidad_medida: d.unidad_medida ?? UnidadMedidaLeyMineral.Gramos,
+        precio: d.precio ?? 0,
+        unidad_medida_precio:
+          d.unidad_medida_precio ?? UnidadMedidaPrecioMineral.Onzas,
+        pagable: d.pagable ?? 0,
+      }));
+    }
+    return [crearDetalleVacio(ElementoQuimicoMineral.Plata)];
+  });
+
+  /* ---------------- Impuestos y deducciones ---------------- */
   const [totalDeducciones, setTotalDeducciones] = useState<number | string>(
-    () => liquidacion?.total_deducciones ?? 0,
-  );
-  const [valorPorTonelada, setValorPorTonelada] = useState<number | string>(
-    () => liquidacion?.valor_por_tonelada ?? 0,
+    () => base?.total_deducciones ?? 0,
   );
   const [porcentajeIgv, setPorcentajeIgv] = useState<number | string>(
-    () => liquidacion?.porcentaje_igv ?? IGV_POR_DEFECTO,
+    () => base?.porcentaje_igv ?? IGV_POR_DEFECTO,
   );
   const [porcentajeDetraccion, setPorcentajeDetraccion] = useState<
     number | string
-  >(() => liquidacion?.porcentaje_detraccion ?? DETRACCION_ESTANDAR_POR_DEFECTO);
+  >(() => base?.porcentaje_detraccion ?? DETRACCION_ESTANDAR_POR_DEFECTO);
   const [observaciones, setObservaciones] = useState(
     () => liquidacion?.observaciones ?? "",
   );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const clientesVisibles = useMemo(() => {
+    const q = busquedaCliente.trim();
+    if (!q) return clientes;
+    return getCoincidencias(clientes, q, {
+      keys: ["razon_social"],
+      fuseThreshold: 0.4,
+    }).map((r) => r.item);
+  }, [clientes, busquedaCliente]);
+
+  const recalcularPesoSeco = (ph: number | string, hum: number | string) => {
+    const phNum = Number(ph) || 0;
+    const humNum = Number(hum) || 0;
+    return round3(Math.max(0, phNum * (1 - humNum / 100)));
+  };
+
+  const handlePesoHumedoChange = (val: number | string) => {
+    setPesoHumedo(val);
+    setPesoSecoEditado(false);
+    setPesoSecoManual(recalcularPesoSeco(val, porcentajeHumedad));
+  };
+
+  const handleHumedadChange = (val: number | string) => {
+    setPorcentajeHumedad(val);
+    setPesoSecoEditado(false);
+    setPesoSecoManual(recalcularPesoSeco(pesoHumedo, val));
+  };
+
+  const handlePesoSecoChange = (val: number | string) => {
+    setPesoSecoEditado(true);
+    setPesoSecoManual(val);
+  };
+
+  const actualizarDetalle = (
+    indice: number,
+    patch: Partial<DetalleFormItem>,
+    recalcularPagable: boolean = false,
+  ) => {
+    setDetalles((prev) =>
+      prev.map((item, i) => {
+        if (i !== indice) return item;
+        const siguiente = { ...item, ...patch };
+        if (recalcularPagable) {
+          const leyNum = Number(siguiente.ley_elemento) || 0;
+          const precioNum = Number(siguiente.precio) || 0;
+          if (leyNum > 0 && precioNum > 0) {
+            siguiente.pagable = calcularPagableElemento(
+              leyNum,
+              siguiente.unidad_medida,
+              precioNum,
+              siguiente.unidad_medida_precio,
+            );
+          }
+        }
+        return siguiente;
+      }),
+    );
+  };
+
+  const agregarDetalle = () => {
+    const usados = new Set(detalles.map((d) => d.elemento_quimico));
+    const siguienteElemento =
+      Object.values(ElementoQuimicoMineral).find((el) => !usados.has(el)) ??
+      ElementoQuimicoMineral.Oro;
+    setDetalles((prev) => [...prev, crearDetalleVacio(siguienteElemento)]);
+  };
+
+  const quitarDetalle = (indice: number) => {
+    setDetalles((prev) => prev.filter((_, i) => i !== indice));
+  };
+
+  const totalPagables = useMemo(
+    () =>
+      round2(detalles.reduce((acc, d) => acc + (Number(d.pagable) || 0), 0)),
+    [detalles],
+  );
+
   const importes = useMemo(
     () =>
       calcularImportesLiquidacion({
         peso_humedo: Number(pesoHumedo) || 0,
-        tara: Number(tara) || 0,
         porcentaje_humedad: Number(porcentajeHumedad) || 0,
+        peso_seco_manual: pesoSecoEditado ? Number(pesoSecoManual) || 0 : null,
         merma: Number(merma) || 0,
+        total_pagables: totalPagables,
         total_deducciones: Number(totalDeducciones) || 0,
-        valor_por_tonelada: Number(valorPorTonelada) || 0,
         porcentaje_igv: Number(porcentajeIgv) || 0,
         porcentaje_detraccion: Number(porcentajeDetraccion) || 0,
       }),
     [
       pesoHumedo,
-      tara,
       porcentajeHumedad,
+      pesoSecoEditado,
+      pesoSecoManual,
       merma,
+      totalPagables,
       totalDeducciones,
-      valorPorTonelada,
       porcentajeIgv,
       porcentajeDetraccion,
     ],
@@ -167,22 +275,29 @@ export const ModalLiquidacion = ({
   const handleSubmit = async () => {
     setError(null);
 
-    const payload = {
+    const payload: RegistrarLiquidacionRequest = {
       id_cliente: Number(idCliente),
       codigo_liquidacion: codigo.trim().toUpperCase(),
-      elemento_quimico: elemento,
       fecha_liquidacion: fecha,
+      fecha_fijacion: fechaFijacion || null,
       peso_humedo: Number(pesoHumedo) || 0,
-      tara: Number(tara) || 0,
       porcentaje_humedad: Number(porcentajeHumedad) || 0,
+      peso_seco: pesoSecoEditado
+        ? Number(pesoSecoManual) || 0
+        : importes.peso_seco,
       merma: Number(merma) || 0,
-      ley_elemento: Number(ley) || 0,
-      porcentaje_recuperacion: Number(porcentajeRecuperacion) || 0,
       total_deducciones: Number(totalDeducciones) || 0,
-      valor_por_tonelada: Number(valorPorTonelada) || 0,
       porcentaje_igv: Number(porcentajeIgv) || 0,
       porcentaje_detraccion: Number(porcentajeDetraccion) || 0,
       observaciones: observaciones.trim() || null,
+      detalles: detalles.map((d) => ({
+        elemento_quimico: d.elemento_quimico,
+        ley_elemento: Number(d.ley_elemento) || 0,
+        unidad_medida: d.unidad_medida,
+        precio: Number(d.precio) || 0,
+        unidad_medida_precio: d.unidad_medida_precio,
+        pagable: Number(d.pagable) || 0,
+      })),
     };
 
     const parsed = Schema_Liquidacion.safeParse(payload);
@@ -208,27 +323,39 @@ export const ModalLiquidacion = ({
         </Alert>
       )}
 
-      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+      {!esEdicion && ultimaLiquidacion && (
+        <Alert color="indigo" variant="light" radius="md">
+          Se precargaron los cálculos de la liquidación previa (
+          <strong>{ultimaLiquidacion.codigo_liquidacion}</strong>). Puedes
+          modificar cualquier campo.
+        </Alert>
+      )}
+
+      {/* ---------------- Datos generales ---------------- */}
+      <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
         <Select
           label="Cliente"
           placeholder="Selecciona el cliente"
-          data={clientes.map((c) => ({
+          data={clientesVisibles.map((c) => ({
             value: String(c.id_cliente),
             label: c.razon_social,
           }))}
           value={idCliente}
           onChange={setIdCliente}
           searchable
+          searchValue={busquedaCliente}
+          onSearchChange={setBusquedaCliente}
           nothingFoundMessage="Sin clientes"
           comboboxProps={{ withinPortal: true }}
           disabled={saving}
           classNames={inputClasses}
           size="xs"
           radius="lg"
+          clearable
           required
         />
         <TextInput
-          label="Codigo de la liquidacion"
+          label="Código de la liquidación"
           placeholder="LIQ-0001"
           value={codigo}
           onChange={(e) => setCodigo(e.currentTarget.value.toUpperCase())}
@@ -238,20 +365,8 @@ export const ModalLiquidacion = ({
           radius="lg"
           required
         />
-        <Select
-          label="Elemento quimico"
-          data={Object.values(ElementoQuimicoMineral)}
-          value={elemento}
-          onChange={(valor) => setElemento(valor ?? ElementoQuimicoMineral.Oro)}
-          allowDeselect={false}
-          disabled={saving}
-          classNames={inputClasses}
-          size="xs"
-          radius="lg"
-          required
-        />
         <TextInput
-          label="Fecha de la liquidacion"
+          label="Fecha de liquidación"
           type="date"
           value={fecha}
           onChange={(e) => setFecha(e.currentTarget.value)}
@@ -262,7 +377,61 @@ export const ModalLiquidacion = ({
           required
         />
       </SimpleGrid>
+      <SimpleGrid cols={{ base: 1, sm: 10 }} spacing="sm">
+        <TextInput
+          label="Fecha fijación"
+          type="date"
+          value={fechaFijacion}
+          onChange={(e) => setFechaFijacion(e.currentTarget.value)}
+          disabled={saving}
+          classNames={inputClasses}
+          size="xs"
+          className="col-span-2"
+          radius="lg"
+        />
+        <NumberInput
+          label="IGV (%)"
+          value={porcentajeIgv}
+          onChange={setPorcentajeIgv}
+          max={100}
+          hideControls
+          className="col-span-2"
+          disabled={saving}
+          classNames={inputClasses}
+          size="xs"
+          radius="lg"
+        />
+        <NumberInput
+          label="Detracción (%)"
+          value={porcentajeDetraccion}
+          onChange={setPorcentajeDetraccion}
+          max={100}
+          className="col-span-2"
+          hideControls
+          disabled={saving}
+          classNames={inputClasses}
+          size="xs"
+          radius="lg"
+        />
+        <Textarea
+          label="Observaciones"
+          placeholder="Notas de la liquidación..."
+          value={observaciones}
+          onChange={(e) =>
+            setObservaciones(e.currentTarget.value.toUpperCase())
+          }
+          autosize
+          minRows={2}
+          maxRows={4}
+          disabled={saving}
+          classNames={inputClasses}
+          className="col-span-4"
+          size="xs"
+          radius="lg"
+        />
+      </SimpleGrid>
 
+      {/* ---------------- Pesos ---------------- */}
       <Divider
         label={
           <span className="text-xs font-semibold uppercase tracking-wide">
@@ -273,13 +442,11 @@ export const ModalLiquidacion = ({
         labelPosition="left"
       />
 
-
-
-      <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
+      <SimpleGrid cols={{ base: 2, sm: 5 }} spacing="sm">
         <NumberInput
-          label="Peso humedo (t)"
+          label="TMHN (t)"
           value={pesoHumedo}
-          onChange={setPesoHumedo}
+          onChange={handlePesoHumedoChange}
           hideControls
           disabled={saving}
           classNames={inputClasses}
@@ -288,19 +455,9 @@ export const ModalLiquidacion = ({
           required
         />
         <NumberInput
-          label="Tara (t)"
-          value={tara}
-          onChange={setTara}
-          hideControls
-          disabled={saving}
-          classNames={inputClasses}
-          size="xs"
-          radius="lg"
-        />
-        <NumberInput
-          label="% de humedad"
+          label="Humedad H2O (%)"
           value={porcentajeHumedad}
-          onChange={setPorcentajeHumedad}
+          onChange={handleHumedadChange}
           max={100}
           hideControls
           disabled={saving}
@@ -309,20 +466,20 @@ export const ModalLiquidacion = ({
           radius="lg"
         />
         <NumberInput
-          label="Peso seco TMS (t)"
-          value={importes.peso_seco}
-          onChange={() => {}}
+          label="Peso seco (t)"
+          value={pesoSecoEditado ? pesoSecoManual : importes.peso_seco}
+          onChange={handlePesoSecoChange}
           hideControls
-          readOnly
-          disabled
+          disabled={saving}
           classNames={inputClasses}
           size="xs"
           radius="lg"
         />
         <NumberInput
-          label="Merma (t)"
+          label="Merma (%)"
           value={merma}
           onChange={setMerma}
+          max={100}
           hideControls
           disabled={saving}
           classNames={inputClasses}
@@ -330,8 +487,8 @@ export const ModalLiquidacion = ({
           radius="lg"
         />
         <NumberInput
-          label="Peso neto (t)"
-          value={importes.peso_neto}
+          label="TMSN (t)"
+          value={importes.peso_seco_neto}
           onChange={() => {}}
           hideControls
           readOnly
@@ -342,43 +499,188 @@ export const ModalLiquidacion = ({
         />
       </SimpleGrid>
 
-      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
-        <NumberInput
-          label="Ley del elemento (oz)"
-          value={ley}
-          onChange={setLey}
-          hideControls
-          disabled={saving}
-          classNames={inputClasses}
-          size="xs"
-          radius="lg"
-        />
-        <NumberInput
-          label="% de recuperacion"
-          value={porcentajeRecuperacion}
-          onChange={setPorcentajeRecuperacion}
-          max={100}
-          hideControls
-          disabled={saving}
-          classNames={inputClasses}
-          size="xs"
-          radius="lg"
-        />
-      </SimpleGrid>
-
+      {/* ---------------- Elementos / Pagables ---------------- */}
       <Divider
         label={
           <span className="text-xs font-semibold uppercase tracking-wide">
-            Valor
+            Elementos
           </span>
         }
         className="border-zinc-800"
         labelPosition="left"
       />
 
-      <SimpleGrid cols={{ base: 2, md: 3 }} spacing="sm">
+      <div className="flex flex-row justify-between gap-4 items-center px-2">
+        <Text size="xs" c="gray">
+          El pagable puede calcularse automáticamente o editarse directamente.
+        </Text>
+        <Button
+          variant="light"
+          color="indigo"
+          size="compact-xs"
+          radius="md"
+          onClick={agregarDetalle}
+          leftSection={<IconPlus size={12} />}
+          disabled={saving}
+        >
+          Agregar elemento
+        </Button>
+      </div>
+
+      <Stack gap="xs">
+        {detalles.map((fila, indice) => (
+          <Paper
+            key={`detalle-liq-${indice}`}
+            p="xs"
+            radius="md"
+            className="bg-zinc-900/60 border border-zinc-800/80"
+          >
+            <Group className="flex">
+              <SimpleGrid
+                cols={{ base: 2, sm: 6 }}
+                spacing="xs"
+                className="flex-1"
+              >
+                <Select
+                  label="Elemento"
+                  clearable
+                  data={Object.values(ElementoQuimicoMineral)}
+                  value={fila.elemento_quimico}
+                  onChange={(val) =>
+                    actualizarDetalle(
+                      indice,
+                      { elemento_quimico: val ?? ElementoQuimicoMineral.Oro },
+                      false,
+                    )
+                  }
+                  allowDeselect={false}
+                  comboboxProps={{ withinPortal: true }}
+                  disabled={saving}
+                  classNames={inputClasses}
+                  size="xs"
+                  radius="lg"
+                />
+                <Select
+                  clearable
+                  label="Und. ley"
+                  data={Object.values(UnidadMedidaLeyMineral)}
+                  value={fila.unidad_medida}
+                  onChange={(val) =>
+                    actualizarDetalle(
+                      indice,
+                      {
+                        unidad_medida: val ?? UnidadMedidaLeyMineral.Gramos,
+                      },
+                      true,
+                    )
+                  }
+                  allowDeselect={false}
+                  comboboxProps={{ withinPortal: true }}
+                  disabled={saving}
+                  classNames={inputClasses}
+                  size="xs"
+                  radius="lg"
+                />
+                <NumberInput
+                  label="Ley"
+                  value={fila.ley_elemento}
+                  onChange={(val) =>
+                    actualizarDetalle(indice, { ley_elemento: val }, true)
+                  }
+                  hideControls
+                  disabled={saving}
+                  classNames={inputClasses}
+                  size="xs"
+                  radius="lg"
+                />
+                <NumberInput
+                  label={`Precio int. (${SIMBOLO})`}
+                  value={fila.precio}
+                  onChange={(val) =>
+                    actualizarDetalle(indice, { precio: val }, true)
+                  }
+                  hideControls
+                  disabled={saving}
+                  classNames={inputClasses}
+                  size="xs"
+                  radius="lg"
+                />
+                <Select
+                  clearable
+                  label="Und. precio"
+                  data={Object.values(UnidadMedidaPrecioMineral)}
+                  value={fila.unidad_medida_precio}
+                  onChange={(val) =>
+                    actualizarDetalle(
+                      indice,
+                      {
+                        unidad_medida_precio:
+                          val ?? UnidadMedidaPrecioMineral.Onzas,
+                      },
+                      true,
+                    )
+                  }
+                  allowDeselect={false}
+                  comboboxProps={{ withinPortal: true }}
+                  disabled={saving}
+                  classNames={inputClasses}
+                  size="xs"
+                  radius="lg"
+                />
+                <NumberInput
+                  label={`Pagable (${SIMBOLO})`}
+                  value={fila.pagable}
+                  onChange={(val) =>
+                    actualizarDetalle(indice, { pagable: val }, false)
+                  }
+                  hideControls
+                  disabled={saving}
+                  classNames={inputClasses}
+                  size="xs"
+                  radius="lg"
+                  required
+                />
+              </SimpleGrid>
+
+              <Tooltip label="Quitar elemento" withArrow>
+                <ActionIcon
+                  variant="subtle"
+                  color="red"
+                  size="md"
+                  radius="md"
+                  className="mt-6"
+                  disabled={saving || detalles.length <= 1}
+                  onClick={() => quitarDetalle(indice)}
+                >
+                  <IconTrash size={16} />
+                </ActionIcon>
+              </Tooltip>
+            </Group>
+          </Paper>
+        ))}
+      </Stack>
+
+      <Divider
+        label={
+          <span className="text-xs font-semibold uppercase tracking-wide">
+            Montos
+          </span>
+        }
+        className="border-zinc-800"
+        labelPosition="left"
+      />
+      {/* ---------------- Deducciones y Valor por TM ---------------- */}
+      <div className="flex flex-row gap-4 items-center relative bottom-2">
+        <div>
+          <Text size="xs" c="gray">
+            Total pagables
+          </Text>
+          <Badge color="teal" variant="light" size="lg" radius="md" mt={4}>
+            {SIMBOLO} {formatNumber(importes.total_pagables)}
+          </Badge>
+        </div>
         <NumberInput
-          label={`Total de deducciones (${SIMBOLO})`}
+          label={`Total deducciones (${SIMBOLO})`}
           value={totalDeducciones}
           onChange={setTotalDeducciones}
           hideControls
@@ -387,50 +689,27 @@ export const ModalLiquidacion = ({
           size="xs"
           radius="lg"
         />
-        <NumberInput
-          label={`Valor por tonelada (${SIMBOLO})`}
-          value={valorPorTonelada}
-          onChange={setValorPorTonelada}
-          hideControls
-          disabled={saving}
-          classNames={inputClasses}
-          size="xs"
-          radius="lg"
-          required
-        />
-        <NumberInput
-          label="IGV (%)"
-          value={porcentajeIgv}
-          onChange={setPorcentajeIgv}
-          max={100}
-          hideControls
-          disabled={saving}
-          classNames={inputClasses}
-          size="xs"
-          radius="lg"
-        />
-        <NumberInput
-          label="Detraccion (%)"
-          value={porcentajeDetraccion}
-          onChange={setPorcentajeDetraccion}
-          max={100}
-          hideControls
-          disabled={saving}
-          classNames={inputClasses}
-          size="xs"
-          radius="lg"
-        />
-      </SimpleGrid>
+        <div>
+          <Text size="xs" c="gray">
+            Valor por tonelada (TMSN)
+          </Text>
+          <Badge color="indigo" variant="light" size="lg" radius="md" mt={4}>
+            {SIMBOLO} {formatNumber(importes.valor_por_tonelada)} / t
+          </Badge>
+        </div>
+      </div>
 
+      {/* ---------------- Resumen de importes ---------------- */}
       <Paper
         p="md"
         radius="lg"
-        className="bg-zinc-900/60 border border-zinc-800"
+        className="bg-zinc-900/60 border border-zinc-800 relative bottom-3"
       >
-        <Text size="xs" fw={700} c="dimmed" tt="uppercase" mb="xs">
-          Importes de la liquidacion
+        <Text size="xs" fw={700} c="gray" tt="uppercase" mb="xs">
+          Importes de la liquidación ({formatNumber(importes.peso_seco_neto)}{" "}
+          TMSN × {SIMBOLO} {formatNumber(importes.valor_por_tonelada)})
         </Text>
-        <SimpleGrid cols={{ base: 2, md: 4 }} spacing="sm">
+        <SimpleGrid cols={{ base: 2, md: 5 }} spacing="sm">
           <Text size="xs" c="gray">
             Subtotal
             <Text size="sm" fw={600} c="zinc.200">
@@ -438,7 +717,7 @@ export const ModalLiquidacion = ({
             </Text>
           </Text>
           <Text size="xs" c="gray">
-            IGV
+            IGV ({formatNumber(Number(porcentajeIgv) || 0)}%)
             <Text size="sm" fw={600} c="zinc.200">
               {SIMBOLO} {formatNumber(importes.igv)}
             </Text>
@@ -450,13 +729,7 @@ export const ModalLiquidacion = ({
             </Text>
           </Text>
           <Text size="xs" c="gray">
-            Deducciones
-            <Text size="sm" fw={600} c="orange.3">
-              {SIMBOLO} {formatNumber(importes.total_deducciones)}
-            </Text>
-          </Text>
-          <Text size="xs" c="gray">
-            Detraccion
+            Detracción ({formatNumber(Number(porcentajeDetraccion) || 0)}%)
             <Text size="sm" fw={600} c="orange.3">
               {SIMBOLO} {formatNumber(importes.detraccion)}
             </Text>
@@ -469,20 +742,6 @@ export const ModalLiquidacion = ({
           </Text>
         </SimpleGrid>
       </Paper>
-
-      <Textarea
-        label="Observaciones"
-        placeholder="Notas de la liquidacion..."
-        value={observaciones}
-        onChange={(e) => setObservaciones(e.currentTarget.value.toUpperCase())}
-        autosize
-        minRows={2}
-        maxRows={4}
-        disabled={saving}
-        classNames={inputClasses}
-        size="xs"
-        radius="lg"
-      />
 
       <Group justify="flex-end" gap="sm">
         <Button
@@ -503,7 +762,7 @@ export const ModalLiquidacion = ({
           radius="lg"
           leftSection={<IconDeviceFloppy size={16} />}
         >
-          {esEdicion ? "Guardar cambios" : "Registrar liquidacion"}
+          {esEdicion ? "Guardar cambios" : "Registrar liquidación"}
         </Button>
       </Group>
     </Stack>

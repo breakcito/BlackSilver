@@ -6,4 +6,5 @@
 export enum TipoGastoDespacho {
   Winche = "Winche",
   Winchadores = "Winchadores",
+  Viaticos = "Viáticos",
 }

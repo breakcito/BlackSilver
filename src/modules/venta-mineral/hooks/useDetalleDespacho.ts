@@ -206,6 +206,23 @@ export const useDetalleDespacho = (
     [ejecutar],
   );
 
+  const registrarPagoDirectoAnalisis = useCallback(
+    (
+      idDespacho: number,
+      payload: Omit<RegistrarPagoRequest, "es_para_detraccion"> & {
+        id_analisis: number[];
+      },
+    ) =>
+      ejecutar(
+        idDespacho,
+        () =>
+          VentaMineralService.registrarPagoDirectoAnalisis(idDespacho, payload),
+        "Pago directo registrado correctamente",
+        "analisis",
+      ),
+    [ejecutar],
+  );
+
   /* ---------------- Liquidaciones ---------------- */
 
   const registrarLiquidacion = useCallback(
@@ -330,6 +347,7 @@ export const useDetalleDespacho = (
     registrarAnalisis,
     actualizarAnalisis,
     eliminarAnalisis,
+    registrarPagoDirectoAnalisis,
     registrarLiquidacion,
     actualizarLiquidacion,
     eliminarLiquidacion,

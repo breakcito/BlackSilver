@@ -84,6 +84,8 @@ export const ModalPago = ({ close, comprobante, onGuardar }: Props) => {
     };
   }, []);
 
+  const esAutodetraible = Boolean(comprobante.es_autodetraible);
+
   /** Moneda del comprobante: solo el de flete puede estar en dolares. */
   const monedaComprobante = comprobante.moneda ?? Moneda.Soles;
 
@@ -91,18 +93,21 @@ export const ModalPago = ({ close, comprobante, onGuardar }: Props) => {
    * La detraccion SIEMPRE se cobra en soles: en ese caso el saldo y el
    * monto van en soles. El neto va en la moneda del comprobante.
    */
-  const monedaPago = esParaDetraccion ? Moneda.Soles : monedaComprobante;
+  const monedaPago =
+    !esAutodetraible && esParaDetraccion ? Moneda.Soles : monedaComprobante;
   const simbolo = simboloMoneda(monedaPago);
 
-  /** Saldo pendiente del bucket elegido (neto o detraccion). */
+  /** Saldo pendiente del bucket elegido (total si es autodetraible, sino neto o detraccion). */
   const pendiente = useMemo(() => {
-    const saldo = esParaDetraccion
-      ? Number(comprobante.monto_detraccion_soles) -
-        Number(comprobante.avance_detraccion)
-      : Number(comprobante.neto_a_pagar) - Number(comprobante.avance_neto);
+    const saldo = esAutodetraible
+      ? Number(comprobante.total) - Number(comprobante.avance_neto)
+      : esParaDetraccion
+        ? Number(comprobante.monto_detraccion_soles) -
+          Number(comprobante.avance_detraccion)
+        : Number(comprobante.neto_a_pagar) - Number(comprobante.avance_neto);
 
     return Math.max(0, Math.round(saldo * 100) / 100);
-  }, [comprobante, esParaDetraccion]);
+  }, [comprobante, esParaDetraccion, esAutodetraible]);
 
   // Ajuste durante el render (patron de React para estado derivado): si el
   // saldo pendiente cambio, el monto se recalibra con el nuevo saldo.
@@ -192,7 +197,7 @@ export const ModalPago = ({ close, comprobante, onGuardar }: Props) => {
       medio_pago: medioPago,
       numero_operacion: numeroOperacion.trim() || null,
       fecha_hora_pago: fechaHoraPago,
-      es_para_detraccion: esParaDetraccion,
+      es_para_detraccion: esAutodetraible ? false : esParaDetraccion,
       monto_pagado: montoNum,
       id_cuenta_bancaria_empresa: idCuenta ? Number(idCuenta) : null,
       observacion: observacion.trim() || null,
@@ -270,15 +275,20 @@ export const ModalPago = ({ close, comprobante, onGuardar }: Props) => {
         />
       </Group>
 
-      <Switch
-        label="El pago es para la detraccion"
-
-        checked={esParaDetraccion}
-        onChange={(e) => setEsParaDetraccion(e.currentTarget.checked)}
-        color="orange"
-        size="xs"
-        disabled={saving}
-      />
+      {esAutodetraible ? (
+        <Alert color="cyan" variant="light" radius="md">
+          Comprobante autodetraíble: se paga el total sin separar detracción.
+        </Alert>
+      ) : (
+        <Switch
+          label="El pago es para la detraccion"
+          checked={esParaDetraccion}
+          onChange={(e) => setEsParaDetraccion(e.currentTarget.checked)}
+          color="orange"
+          size="xs"
+          disabled={saving}
+        />
+      )}
 
       <Group grow align="flex-start">
         <NumberInput

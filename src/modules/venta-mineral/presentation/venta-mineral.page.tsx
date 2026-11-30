@@ -7,6 +7,7 @@ import {
   Skeleton,
   Stack,
   Text,
+  Tooltip,
 } from "@mantine/core";
 import { TruckIcon, TrashIcon } from "@heroicons/react/24/outline";
 import dayjs from "dayjs";
@@ -42,6 +43,7 @@ import { ModalFlete } from "./forms/modal-flete";
 import { ModalGasto } from "./forms/modal-gasto";
 import { ModalLiquidacion } from "./forms/modal-liquidacion";
 import { ModalPago } from "./forms/modal-pago";
+import { ModalPagoDirectoAnalisis } from "./forms/modal-pago-directo-analisis";
 
 export const VentaMineralPage = () => {
   useTitlePage("Venta de Mineral");
@@ -113,6 +115,10 @@ export const VentaMineralPage = () => {
     despacho: DespachoMineralResumen;
     tipo: TipoComprobanteDespacho;
     comprobante: ComprobanteDespachoItem;
+  } | null>(null);
+  const [modalPagoDirecto, setModalPagoDirecto] = useState<{
+    despacho: DespachoMineralResumen;
+    analisisInicial: AnalisisLaboratorioItem | null;
   } | null>(null);
 
   const despachos = useMemo(() => {
@@ -335,6 +341,12 @@ export const VentaMineralPage = () => {
               analisis.id_analisis_laboratorio,
             )
           }
+          onRegistrarPagoDirectoAnalisis={(despacho, analisis) =>
+            setModalPagoDirecto({
+              despacho,
+              analisisInicial: analisis ?? null,
+            })
+          }
           onRegistrarLiquidacion={(despacho) =>
             abrirLiquidacion(despacho, null)
           }
@@ -480,21 +492,23 @@ export const VentaMineralPage = () => {
         title="Ticket de balanza"
         rightSection={
           modalBalanza?.flete && (
-            <Group grow gap={"xs"}>
+            <Group gap="xs" wrap="nowrap" className="max-w-[340px]">
               <Badge
-                className="whitespace-normal overflow-visible line-clamp-none wrap-break-word"
                 size="sm"
                 color="teal"
+                variant="light"
+                className="shrink-0"
               >
-                {modalBalanza?.flete.placa ?? "SIN PLACA"}
+                {modalBalanza.flete.placa ?? "SIN PLACA"}
               </Badge>
-              <Badge
-                className="whitespace-normal overflow-visible line-clamp-none wrap-break-word"
-                size="sm"
-                color="blue"
+              <Tooltip
+                label={modalBalanza.flete.transportista ?? "Sin transportista"}
+                withArrow
               >
-                {modalBalanza?.flete.transportista ?? "sin transportista"}
-              </Badge>
+                <Badge size="sm" color="blue" variant="light" maw={220}>
+                  {modalBalanza.flete.transportista ?? "Sin transportista"}
+                </Badge>
+              </Tooltip>
             </Group>
           )
         }
@@ -561,7 +575,8 @@ export const VentaMineralPage = () => {
             ? "Editar liquidacion"
             : "Registrar liquidacion"
         }
-        size="lg"
+        size="xl"
+        validateClose
       >
         {modalLiquidacion && (
           <ModalLiquidacion
@@ -572,6 +587,16 @@ export const VentaMineralPage = () => {
                 ?.fletes?.[0] ?? null
             }
             liquidacion={modalLiquidacion.liquidacion}
+            ultimaLiquidacion={
+              !modalLiquidacion.liquidacion
+                ? (() => {
+                    const lista =
+                      detalleDe(modalLiquidacion.despacho.id_despacho_mineral)
+                        ?.liquidaciones ?? [];
+                    return lista.length > 0 ? lista[lista.length - 1] : null;
+                  })()
+                : null
+            }
             onGuardar={async (payload) => {
               const idDespacho = modalLiquidacion.despacho.id_despacho_mineral;
               const ok = modalLiquidacion.liquidacion
@@ -639,6 +664,14 @@ export const VentaMineralPage = () => {
         >
           <ModalComprobanteMolienda
             close={() => setModalComprobante(null)}
+            flete={
+              detalleDe(modalComprobante.despacho.id_despacho_mineral)
+                ?.fletes?.[0] ?? null
+            }
+            molinoRuc={
+              detalleDe(modalComprobante.despacho.id_despacho_mineral)
+                ?.molino_ruc ?? modalComprobante.despacho.molino_ruc
+            }
             comprobante={modalComprobante.comprobante}
             onGuardar={async (payload) => {
               const idDespacho = modalComprobante.despacho.id_despacho_mineral;
@@ -751,6 +784,32 @@ export const VentaMineralPage = () => {
                 modalPago.despacho.id_despacho_mineral,
                 modalPago.tipo,
                 modalPago.comprobante.id_comprobante,
+                payload,
+              );
+              return ok !== null;
+            }}
+          />
+        </ModalEstandar>
+      )}
+
+      {/* ---------------- Pago directo analisis ---------------- */}
+      {modalPagoDirecto && (
+        <ModalEstandar
+          opened
+          close={() => setModalPagoDirecto(null)}
+          title="Pago directo de análisis"
+          size="lg"
+        >
+          <ModalPagoDirectoAnalisis
+            close={() => setModalPagoDirecto(null)}
+            analisisDisponibles={
+              detalleDe(modalPagoDirecto.despacho.id_despacho_mineral)
+                ?.analisis ?? []
+            }
+            analisisInicial={modalPagoDirecto.analisisInicial}
+            onGuardar={async (payload) => {
+              const ok = await acciones.registrarPagoDirectoAnalisis(
+                modalPagoDirecto.despacho.id_despacho_mineral,
                 payload,
               );
               return ok !== null;

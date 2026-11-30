@@ -3,21 +3,7 @@
  *
  * El backend los recalcula siempre: estos helpers solo sirven para mostrar
  * los importes en vivo mientras el usuario captura. Deben seguir EXACTAMENTE
- * el mismo criterio que el API (`App\Shared\Helpers\CalculosDespacho`), o lo
- * que se ve no es lo que se guarda.
- *
- * ARITMETICA EN CENTIMOS
- *
- * Todos los importes se calculan sobre CENTIMOS ENTEROS, nunca sobre
- * doubles con decimales intermedios. Motivo: `456140.75 * 0.18` y
- * `456140.75 * 18 / 100` dan resultados distintos en IEEE-754 (82105.33 vs
- * 82105.34) y PHP y JavaScript no coinciden en el desempate. Con centimos
- * enteros, ambos lenguajes dan SIEMPRE el mismo numero.
- *
- * REGLA DE NEGOCIO (detraccion): la detraccion se cobra en soles enteros. Si
- * el total es 48953 y la detraccion es del 10%, el resultado exacto es
- * 4895.30 pero se cobra 4895. El neto a pagar cambia en centimos: esa
- * diferencia ES la regla.
+ * el mismo criterio que el API (`App\Shared\Helpers\CalculosDespacho`).
  */
 
 /** Porcentaje de IGV por defecto (Peru). */
@@ -29,61 +15,78 @@ export const DETRACCION_FLETE_POR_DEFECTO = 4;
 /** Porcentaje de detraccion por defecto del resto de comprobantes. */
 export const DETRACCION_ESTANDAR_POR_DEFECTO = 12;
 
+/** Porcentaje de merma por defecto en liquidaciones. */
+export const MERMA_POR_DEFECTO = 0.5;
+
 /** Kilogramos por saco de mineral. */
 export const KILOGRAMOS_POR_SACO = 50;
 
-/** Redondeo monetario a 2 decimales. */
-export const round2 = (valor: number): number => Math.round(valor * 100) / 100;
+/** Gramos por onza troy (conversion de ley g/TM a oz/TM). */
+export const GRAMOS_POR_ONZA = 31.1035;
 
-/** Redondeo de la detraccion a ENTEROS. */
-export const roundDetraccion = (valor: number): number => Math.round(valor);
+/** RUC del molino IOLITE (autodetraible por defecto). */
+export const RUC_MOLINO_IOLITE = "20606320648";
 
-/** Convierte un monto en soles a CENTIMOS enteros. */
-export const aCentavos = (valor: number): number => Math.round(valor * 100);
-
-/** Convierte un porcentaje a CENTESIMOS enteros (18% -> 1800). */
-export const porcentajeACentesimos = (porcentaje: number): number =>
-  Math.round(porcentaje * 100);
+/** Datos por defecto para la transportista Rosa Henriquez (RUC 10458976053). */
+export const RUC_TRANSPORTISTA_ROSA_HENRIQUEZ = "10458976053";
+export const DEFAULTS_ROSA_HENRIQUEZ = {
+  placa: "TDS-870",
+  licencia_conductor: "D18200678",
+  largo: 8.57,
+  ancho: 2.55,
+  alto: 3.52,
+} as const;
 
 /**
- * IGV en soles, calculado sobre centimos enteros.
- *
- * igvCentavos = round(subtotalCentavos * pctCentavos / 10000)
+ * Redondeo decimal seguro contra deriva IEEE-754 (ej. 5820.885 -> 5820.89).
  */
+export const roundDecimals = (valor: number, decimales: number): number => {
+  if (!Number.isFinite(valor)) return 0;
+  const factor = 10 ** decimales;
+  return Math.round(Number((valor * factor).toPrecision(12))) / factor;
+};
+
+/** Redondeo monetario a 2 decimales. */
+export const round2 = (valor: number): number => roundDecimals(valor, 2);
+
+/** Redondeo de pesos (toneladas) a 3 decimales. */
+export const round3 = (valor: number): number => roundDecimals(valor, 3);
+
+/** Redondeo de la detraccion en soles a ENTEROS. */
+export const roundDetraccion = (valor: number): number =>
+  Math.round(Number(valor.toPrecision(12)));
+
+/** IGV calculado preservando todos los decimales del subtotal y del porcentaje. */
 export const calcularIgv = (
   subtotal: number,
   porcentajeIgv: number,
 ): number => {
-  if (porcentajeIgv <= 0) return 0;
-
-  const centavos = aCentavos(subtotal);
-  const pctCentavos = porcentajeACentesimos(porcentajeIgv);
-
-  const igvCentavos = Math.round((centavos * pctCentavos) / 10000);
-
-  return igvCentavos / 100;
+  if (porcentajeIgv <= 0 || subtotal <= 0) return 0;
+  return round2((subtotal * porcentajeIgv) / 100);
 };
 
 /**
- * Monto de la detraccion en soles ENTEROS.
+ * Monto de la detraccion.
  *
- * det = round(totalCentavos * pctCentavos / 1000000)
+ * En soles se redondea a ENTEROS (regla SUNAT). En dolares conserva 2
+ * decimales y su equivalente en soles se redondea a enteros aparte.
  */
 export const montoDetraccion = (
   total: number,
   porcentaje: number,
+  redondearEntero: boolean = true,
 ): number => {
-  if (porcentaje <= 0) return 0;
-
-  const centavos = aCentavos(total);
-  const pctCentavos = porcentajeACentesimos(porcentaje);
-
-  return Math.round((centavos * pctCentavos) / 1000000);
+  if (porcentaje <= 0 || total <= 0) return 0;
+  const exacto = (total * porcentaje) / 100;
+  return redondearEntero ? roundDetraccion(exacto) : round2(exacto);
 };
 
-/** Neto a pagar: el total menos la detraccion ya redondeada. */
-export const netoAPagar = (total: number, detraccion: number): number =>
-  round2(total - detraccion);
+/** Neto a pagar: el total menos la detraccion (o el total si es autodetraible). */
+export const netoAPagar = (
+  total: number,
+  detraccion: number,
+  esAutodetraible: boolean = false,
+): number => (esAutodetraible ? round2(total) : round2(total - detraccion));
 
 export interface ImportesComprobante {
   subtotal: number;
@@ -96,32 +99,75 @@ export interface ImportesComprobante {
 }
 
 /**
- * Cascada de importes de un comprobante de despacho.
+ * Cascada de importes partiendo del SUBTOTAL (flete y liquidacion).
  *
- * subtotal -> igv -> total -> detraccion (entera) -> neto a pagar.
- *
- * @param tipoCambio Tipo de cambio a soles: 1 cuando la moneda es Soles.
- *   Solo se usa para obtener la detraccion en soles.
+ * subtotal -> igv -> total -> detraccion -> neto a pagar.
  */
 export const calcularImportes = (
   subtotal: number,
   porcentajeIgv: number,
   porcentajeDetraccion: number,
   tipoCambio: number = 1,
+  esAutodetraible: boolean = false,
+  esDolar: boolean = false,
 ): ImportesComprobante => {
-  const sub = round2(subtotal);
-  const igv = calcularIgv(sub, porcentajeIgv);
-  const total = round2(sub + igv);
-  const detraccion = montoDetraccion(total, porcentajeDetraccion);
+  const subtotalExacto = Math.max(0, Number(subtotal) || 0);
+  const igvExacto =
+    porcentajeIgv > 0 ? (subtotalExacto * porcentajeIgv) / 100 : 0;
+  const totalExacto = subtotalExacto + igvExacto;
+  const detraccionExacta =
+    porcentajeDetraccion > 0 ? (totalExacto * porcentajeDetraccion) / 100 : 0;
+
+  const sub = round2(subtotalExacto);
+  const igv = round2(igvExacto);
+  const total = round2(totalExacto);
+  const detraccion = esDolar
+    ? round2(detraccionExacta)
+    : roundDetraccion(detraccionExacta);
 
   return {
     subtotal: sub,
     igv,
     total,
     monto_detraccion: detraccion,
-    // La detraccion en soles se redondea a ENTEROS, igual que la detraccion.
-    monto_detraccion_soles: Math.round(detraccion * (tipoCambio || 1)),
-    neto_a_pagar: netoAPagar(total, detraccion),
+    monto_detraccion_soles:
+      detraccionExacta > 0
+        ? roundDetraccion(detraccionExacta * (tipoCambio || 1))
+        : 0,
+    neto_a_pagar: netoAPagar(total, detraccion, esAutodetraible),
+  };
+};
+
+/**
+ * Cascada de importes partiendo del TOTAL con IGV incluido (molienda y analisis).
+ *
+ * Conserva todos los decimales intermedios y redondea solo al final.
+ */
+export const calcularImportesDesdeTotal = (
+  totalBruto: number,
+  porcentajeIgv: number,
+  porcentajeDetraccion: number,
+  esAutodetraible: boolean = false,
+): ImportesComprobante => {
+  const totalExacto = Math.max(0, Number(totalBruto) || 0);
+  const factor = 1 + (porcentajeIgv > 0 ? porcentajeIgv / 100 : 0);
+  const subtotalExacto = factor > 0 ? totalExacto / factor : totalExacto;
+  const igvExacto = totalExacto - subtotalExacto;
+  const detraccionExacta =
+    porcentajeDetraccion > 0 ? (totalExacto * porcentajeDetraccion) / 100 : 0;
+
+  const subtotal = round2(subtotalExacto);
+  const igv = round2(igvExacto);
+  const total = round2(totalExacto);
+  const detraccion = roundDetraccion(detraccionExacta);
+
+  return {
+    subtotal,
+    igv,
+    total,
+    monto_detraccion: detraccion,
+    monto_detraccion_soles: detraccion,
+    neto_a_pagar: netoAPagar(total, detraccion, esAutodetraible),
   };
 };
 
@@ -132,37 +178,22 @@ export const simboloMoneda = (moneda?: string | null): string =>
   moneda === "Dólares" ? "$" : "S/";
 
 /**
- * Subtotal de un comprobante de flete: toneladas x precio por tonelada.
- *
- * El producto se redondea en CENTIMOS. Las toneladas tienen 3 decimales y el
- * precio 2: el producto se calcula sobre micro-toneladas y centimos
- * enteros, sin decimales intermedios.
+ * Producto exacto de toneladas x precio por tonelada sin redondear
+ * prematuramente, para que la cascada de impuestos use todos los decimales.
  */
 export const subtotalFlete = (
   toneladas: number,
   precioPorTonelada: number,
-): number => {
-  const toneladasMicros = Math.round((Number(toneladas) || 0) * 1e6);
-  const precioCentavos = aCentavos(Number(precioPorTonelada) || 0);
-
-  const centavos = Math.round((toneladasMicros * precioCentavos) / 1e6);
-
-  return centavos / 100;
-};
+): number => (Number(toneladas) || 0) * (Number(precioPorTonelada) || 0);
 
 /**
  * Peso de la guia remitente en TONELADAS, a partir de los sacos.
- *
- * Referencia de la operacion: (sacos x 50 kg) / 1000.
  */
 export const pesoGuiaToneladas = (cantidadSacos: number): number =>
   round2((cantidadSacos * KILOGRAMOS_POR_SACO) / 1000);
 
 /**
  * Codigo del cliente de un analisis PROPIO.
- *
- * Lo compone la empresa: nombre de la labor del lote despachado mas la
- * cantidad de sacos despachados. Ej. GENESIS-465.
  */
 export const codigoClienteAnalisisPropio = (
   nombreLabor: string | null | undefined,
@@ -175,10 +206,43 @@ export const codigoClienteAnalisisPropio = (
   return `${labor}-${cantidadSacos}`;
 };
 
+/**
+ * Deduce el valor pagable (US$/TM) de un elemento a partir de su ley,
+ * unidad de medida, precio internacional y unidad de precio.
+ */
+export const calcularPagableElemento = (
+  ley: number,
+  unidadMedida: string,
+  precio: number,
+  unidadMedidaPrecio: string,
+): number => {
+  if (ley <= 0 || precio <= 0) return 0;
+
+  if (unidadMedidaPrecio === "Onzas") {
+    let onzasPorTm = 0;
+    if (unidadMedida === "Gramos") onzasPorTm = ley / GRAMOS_POR_ONZA;
+    else if (unidadMedida === "Onzas") onzasPorTm = ley;
+    else if (unidadMedida === "Porcentaje")
+      onzasPorTm = ((ley / 100) * 1_000_000) / GRAMOS_POR_ONZA;
+
+    return round2(onzasPorTm * precio);
+  }
+
+  let toneladasPorTm = 0;
+  if (unidadMedida === "Porcentaje") toneladasPorTm = ley / 100;
+  else if (unidadMedida === "Gramos") toneladasPorTm = ley / 1_000_000;
+  else if (unidadMedida === "Onzas")
+    toneladasPorTm = (ley * GRAMOS_POR_ONZA) / 1_000_000;
+
+  return round2(toneladasPorTm * precio);
+};
+
 export interface ImportesLiquidacion {
   peso_seco: number;
-  peso_neto: number;
+  peso_seco_neto: number;
+  total_pagables: number;
   total_deducciones: number;
+  valor_por_tonelada: number;
   subtotal: number;
   igv: number;
   total: number;
@@ -187,69 +251,72 @@ export interface ImportesLiquidacion {
 }
 
 /**
- * Importes de una liquidacion de mineral.
+ * Importes de una liquidacion de mineral (en DOLARES).
  *
- * peso_seco (TMS) = peso humedo - humedad - tara
- * peso_neto        = peso seco - merma
- * subtotal         = (peso neto x valor por tonelada) - deducciones
- * detraccion       = round(total x %detraccion)   <- ENTEROS
- *
- * La liquidacion se registra en DOLARES.
+ * peso_seco (TMS)      = peso_humedo * (1 - %humedad/100) [editable]
+ * peso_seco_neto (TMSN)= peso_seco * (1 - %merma/100)
+ * total_pagables       = suma(detalles.pagable)
+ * valor_por_tonelada   = total_pagables - total_deducciones
+ * subtotal             = valor_por_tonelada * peso_seco_neto
+ * igv                  = subtotal * %igv / 100
+ * total                = subtotal + igv
+ * detraccion           = total * %detraccion / 100 (2 decimales en USD)
+ * neto                 = total - detraccion
  */
 export const calcularImportesLiquidacion = (params: {
   peso_humedo: number;
-  tara: number;
   porcentaje_humedad: number;
+  peso_seco_manual?: number | null;
   merma: number;
+  total_pagables: number;
   total_deducciones: number;
-  valor_por_tonelada: number;
   porcentaje_igv: number;
   porcentaje_detraccion: number;
 }): ImportesLiquidacion => {
   const pesoHumedo = Number(params.peso_humedo) || 0;
-  const tara = Number(params.tara) || 0;
   const humedad = Number(params.porcentaje_humedad) || 0;
   const merma = Number(params.merma) || 0;
 
-  // Los pesos se manejan en MILESIMAS de tonelada: es la precision con la
-  // que se capturan y evita los decimales intermedios.
-  const pesoHumedoMil = Math.round(pesoHumedo * 1000);
-  const pctHumedadMil = Math.round(humedad * 100);
-  const humedadMil = Math.round((pesoHumedoMil * pctHumedadMil) / 10000);
-  const taraMil = Math.round(tara * 1000);
+  const pesoSecoCalculado = round3(
+    Math.max(0, pesoHumedo * (1 - humedad / 100)),
+  );
+  const pesoSeco =
+    params.peso_seco_manual !== undefined && params.peso_seco_manual !== null
+      ? round3(Math.max(0, Number(params.peso_seco_manual) || 0))
+      : pesoSecoCalculado;
 
-  const pesoSecoMil = Math.max(0, pesoHumedoMil - humedadMil - taraMil);
-  const pesoSeco = pesoSecoMil / 1000;
+  const pesoSecoNeto = round3(Math.max(0, pesoSeco * (1 - merma / 100)));
 
-  const mermaMil = Math.round(merma * 1000);
-  const pesoNetoMil = Math.max(0, pesoSecoMil - mermaMil);
-  const pesoNeto = pesoNetoMil / 1000;
+  const totalPagablesExacto = Math.max(0, Number(params.total_pagables) || 0);
+  const totalDeduccionesExacto = Math.max(
+    0,
+    Number(params.total_deducciones) || 0,
+  );
+  const valorPorToneladaExacto = Math.max(
+    0,
+    totalPagablesExacto - totalDeduccionesExacto,
+  );
 
-  const totalDeducciones = Number(params.total_deducciones) || 0;
-  const deduccionesCentavos = aCentavos(totalDeducciones);
-
-  const valorPorTonelada = Number(params.valor_por_tonelada) || 0;
-
-  // El producto del peso por el valor se redondea en CENTIMOS: el peso en
-  // milesimas de tonelada y el valor en centimos.
-  const valorCentavos = aCentavos(valorPorTonelada);
-  const productoCentavos = Math.round((pesoNetoMil * valorCentavos) / 1000);
-
-  const subtotalCentavos = Math.max(0, productoCentavos - deduccionesCentavos);
-  const subtotal = subtotalCentavos / 100;
-
-  const igv = calcularIgv(subtotal, Number(params.porcentaje_igv) || 0);
-  const total = round2(subtotal + igv);
-  const detraccion = montoDetraccion(total, params.porcentaje_detraccion);
+  const subtotalExacto = valorPorToneladaExacto * pesoSecoNeto;
+  const importes = calcularImportes(
+    subtotalExacto,
+    Number(params.porcentaje_igv) || 0,
+    Number(params.porcentaje_detraccion) || 0,
+    1,
+    false,
+    true,
+  );
 
   return {
     peso_seco: pesoSeco,
-    peso_neto: pesoNeto,
-    total_deducciones: totalDeducciones,
-    subtotal,
-    igv,
-    total,
-    detraccion,
-    neto: netoAPagar(total, detraccion),
+    peso_seco_neto: pesoSecoNeto,
+    total_pagables: round2(totalPagablesExacto),
+    total_deducciones: round2(totalDeduccionesExacto),
+    valor_por_tonelada: round2(valorPorToneladaExacto),
+    subtotal: importes.subtotal,
+    igv: importes.igv,
+    total: importes.total,
+    detraccion: importes.monto_detraccion,
+    neto: importes.neto_a_pagar,
   };
 };

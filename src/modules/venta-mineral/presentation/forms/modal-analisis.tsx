@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import {
+  ActionIcon,
   Alert,
   Button,
   Group,
@@ -10,6 +11,7 @@ import {
   Stack,
   Text,
   TextInput,
+  Tooltip,
 } from "@mantine/core";
 import {
   IconCash,
@@ -199,58 +201,62 @@ export const ModalAnalisis = ({
         </Alert>
       )}
 
-      <Group gap="xs" align="flex-end" wrap="nowrap">
-        <Select
-          label="Laboratorio"
-          placeholder="Selecciona el laboratorio"
-          data={laboratoriosVisibles.map((l) => ({
-            value: String(l.id),
-            label: l.razon_social,
-          }))}
-          value={idLaboratorio}
-          onChange={setIdLaboratorio}
-          searchable
-          searchValue={busquedaLaboratorio}
-          onSearchChange={setBusquedaLaboratorio}
-          nothingFoundMessage="Sin laboratorios registrados"
-          comboboxProps={{ withinPortal: true }}
-          disabled={saving}
-          className="flex-1"
-          classNames={inputClasses}
-          size="xs"
-          radius="lg"
-          required
-        />
-        <Button
-          variant="light"
-          color="indigo"
-          size="xs"
-          radius="lg"
-          onClick={onRegistrarLaboratorio}
-          leftSection={<IconPlus size={14} />}
-          className="shrink-0"
-        >
-          Nuevo laboratorio
-        </Button>
-      </Group>
+      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+        <Group gap="xs" align="flex-end" wrap="nowrap">
+          <Select
+            label="Laboratorio"
+            placeholder="Selecciona el laboratorio"
+            data={laboratoriosVisibles.map((l) => ({
+              value: String(l.id),
+              label: l.razon_social,
+            }))}
+            value={idLaboratorio}
+            onChange={setIdLaboratorio}
+            searchable
+            searchValue={busquedaLaboratorio}
+            onSearchChange={setBusquedaLaboratorio}
+            nothingFoundMessage="Sin laboratorios registrados"
+            comboboxProps={{ withinPortal: true }}
+            disabled={saving}
+            className="flex-1"
+            classNames={inputClasses}
+            size="xs"
+            radius="lg"
+            required
+          />
+          <Tooltip label="Nuevo laboratorio" withArrow>
+            <ActionIcon
+              variant="light"
+              color="indigo"
+              size="md"
+              radius="lg"
+              onClick={onRegistrarLaboratorio}
+              aria-label="Nuevo laboratorio"
+              className="shrink-0"
+            >
+              <IconPlus size={16} />
+            </ActionIcon>
+          </Tooltip>
+        </Group>
 
-      <div>
-        <Text size="xs" className={inputClasses.label} mb={4}>
-          Quien es responsable
-        </Text>
-        <SegmentedControl
-          fullWidth
-          size="xs"
-          radius="lg"
-          value={asumidoPor}
-          onChange={setAsumidoPor}
-          disabled={saving}
-          data={[
-            { label: "La empresa", value: AsumidoPorAnalisis.Propio },
-            { label: "El cliente", value: AsumidoPorAnalisis.Cliente },
-          ]}
-        />
-      </div>
+        <div className="mt-1.5">
+          <Text size="xs" className={inputClasses.label} mb={4}>
+            Quien es responsable
+          </Text>
+          <SegmentedControl
+            fullWidth
+            size="xs"
+            radius="lg"
+            value={asumidoPor}
+            onChange={setAsumidoPor}
+            disabled={saving}
+            data={[
+              { label: "La empresa", value: AsumidoPorAnalisis.Propio },
+              { label: "El cliente", value: AsumidoPorAnalisis.Cliente },
+            ]}
+          />
+        </div>
+      </SimpleGrid>
 
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
         {esPropio ? (

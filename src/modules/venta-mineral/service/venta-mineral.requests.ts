@@ -104,6 +104,8 @@ export interface RegistrarFleteRequest {
   licencia_conductor?: string | null;
   guia_remitente?: string | null;
   peso_guia: number;
+  segunda_guia_remitente?: string | null;
+  peso_segunda_guia?: number | null;
   largo?: number | null;
   ancho?: number | null;
   alto?: number | null;
@@ -120,6 +122,8 @@ export const Schema_Flete = z.object({
   peso_guia: z
     .number({ error: "Ingresa el peso de la guía" })
     .positive("El peso de la guía debe ser mayor a 0"),
+  segunda_guia_remitente: z.string().max(50, "Máximo 50 caracteres").nullish(),
+  peso_segunda_guia: z.number().min(0, "No puede ser negativo").nullish(),
   largo: z.number().min(0, "No puede ser negativo").nullish(),
   ancho: z.number().min(0, "No puede ser negativo").nullish(),
   alto: z.number().min(0, "No puede ser negativo").nullish(),
@@ -132,8 +136,6 @@ export const Schema_Flete = z.object({
  */
 export interface RegistrarBalanzaRequest {
   codigo_ticket_balanza: string;
-  /** 2da guia de remision: se digita cuando el vehiculo llega al molino. */
-  segunda_guia_remitente?: string | null;
   peso_bruto: number;
   tara: number;
   fecha_hora_pesaje: string;
@@ -144,7 +146,6 @@ export const Schema_Balanza = z.object({
   codigo_ticket_balanza: z
     .string({ error: "Ingresa el código del ticket" })
     .min(1, "Ingresa el código del ticket"),
-  segunda_guia_remitente: z.string().max(50, "Máximo 50 caracteres").nullish(),
   peso_bruto: z
     .number({ error: "Ingresa el peso bruto" })
     .positive("El peso bruto debe ser mayor a 0"),
@@ -232,23 +233,29 @@ export type DTO_Analisis = z.infer<typeof Schema_Analisis>;
 /* Liquidacion                                                        */
 /* ------------------------------------------------------------------ */
 
+export interface DetalleLiquidacionRequest {
+  elemento_quimico: string;
+  ley_elemento?: number | null;
+  unidad_medida?: string | null;
+  precio?: number | null;
+  unidad_medida_precio?: string | null;
+  pagable: number;
+}
+
 export interface RegistrarLiquidacionRequest {
   id_cliente: number;
   codigo_liquidacion: string;
-  elemento_quimico: string;
   fecha_liquidacion: string;
+  fecha_fijacion?: string | null;
   peso_humedo: number;
-  tara?: number | null;
   porcentaje_humedad?: number | null;
+  peso_seco?: number | null;
   merma?: number | null;
-  ley_elemento?: number | null;
-  porcentaje_recuperacion?: number | null;
-  /** Total de deducciones de la liquidacion. */
   total_deducciones?: number | null;
-  valor_por_tonelada: number;
   porcentaje_igv?: number | null;
   porcentaje_detraccion?: number | null;
   observaciones?: string | null;
+  detalles: DetalleLiquidacionRequest[];
 }
 
 export const Schema_Liquidacion = z.object({
@@ -256,32 +263,25 @@ export const Schema_Liquidacion = z.object({
   codigo_liquidacion: z
     .string({ error: "Ingresa el código de la liquidación" })
     .min(1, "Ingresa el código de la liquidación"),
-  elemento_quimico: z
-    .string({ error: "Selecciona el elemento químico" })
-    .min(1, "Selecciona el elemento químico"),
   fecha_liquidacion: z
     .string({ error: "Indica la fecha de la liquidación" })
     .min(1, "Indica la fecha de la liquidación"),
+  fecha_fijacion: z.string().nullish(),
   peso_humedo: z
     .number({ error: "Ingresa el peso húmedo" })
     .positive("El peso húmedo debe ser mayor a 0"),
-  tara: z.number().min(0, "No puede ser negativo").nullish(),
   porcentaje_humedad: z
     .number()
     .min(0, "Entre 0 y 100")
     .max(100, "Entre 0 y 100")
     .nullish(),
-  merma: z.number().min(0, "No puede ser negativo").nullish(),
-  ley_elemento: z.number().min(0, "No puede ser negativo").nullish(),
-  porcentaje_recuperacion: z
+  peso_seco: z.number().min(0, "No puede ser negativo").nullish(),
+  merma: z
     .number()
     .min(0, "Entre 0 y 100")
     .max(100, "Entre 0 y 100")
     .nullish(),
   total_deducciones: z.number().min(0, "No puede ser negativo").nullish(),
-  valor_por_tonelada: z
-    .number({ error: "Ingresa el valor por tonelada" })
-    .positive("El valor por tonelada debe ser mayor a 0"),
   porcentaje_igv: z
     .number()
     .min(0, "Entre 0 y 100")
@@ -293,6 +293,22 @@ export const Schema_Liquidacion = z.object({
     .max(100, "Entre 0 y 100")
     .nullish(),
   observaciones: z.string().max(500, "Máximo 500 caracteres").nullish(),
+  detalles: z
+    .array(
+      z.object({
+        elemento_quimico: z
+          .string({ error: "Selecciona el elemento químico" })
+          .min(1, "Selecciona el elemento químico"),
+        ley_elemento: z.number().min(0, "No puede ser negativo").nullish(),
+        unidad_medida: z.string().nullish(),
+        precio: z.number().min(0, "No puede ser negativo").nullish(),
+        unidad_medida_precio: z.string().nullish(),
+        pagable: z
+          .number({ error: "Ingresa el valor pagable" })
+          .min(0, "El pagable no puede ser negativo"),
+      }),
+    )
+    .min(1, "Agrega al menos un elemento a la liquidación"),
 });
 
 export type DTO_Liquidacion = z.infer<typeof Schema_Liquidacion>;
@@ -324,6 +340,7 @@ export interface RegistrarComprobanteRequest {
   codigo_comprobante: string;
   fecha_emision: string;
   con_detraccion: boolean;
+  es_autodetraible?: boolean;
   porcentaje_detraccion: number;
   porcentaje_igv: number;
   // Flete
@@ -336,6 +353,7 @@ export interface RegistrarComprobanteRequest {
   /** Tipo de cambio a soles: 1 cuando la moneda es Soles. */
   tipo_cambio?: number;
   // Molienda
+  cantidad_toneladas?: number;
   monto?: number;
   // Analisis
   id_analisis?: number[];

@@ -17,6 +17,8 @@ interface Props {
   setFecha: (valor: string) => void;
   conDetraccion: boolean;
   setConDetraccion: (valor: boolean) => void;
+  esAutodetraible: boolean;
+  setEsAutodetraible: (valor: boolean) => void;
   porcentajeDetraccion: number | string;
   /** Si no se pasa, el porcentaje no se edita (lo define la liquidacion). */
   setPorcentajeDetraccion?: (valor: number | string) => void;
@@ -51,6 +53,8 @@ export const ComprobanteFormPanel = ({
   setFecha,
   conDetraccion,
   setConDetraccion,
+  esAutodetraible,
+  setEsAutodetraible,
   porcentajeDetraccion,
   setPorcentajeDetraccion,
   porcentajeIgv,
@@ -105,7 +109,7 @@ export const ComprobanteFormPanel = ({
         {campoFila1 ?? inputIgv}
       </SimpleGrid>
 
-      <SimpleGrid cols={{ base: 1, sm: 3 }} className="items-center">
+      <SimpleGrid cols={{ base: 1, sm: 4 }} className="items-center">
         <Checkbox
           label="Aplicar detraccion"
           checked={conDetraccion}
@@ -116,8 +120,19 @@ export const ComprobanteFormPanel = ({
         />
 
         {conDetraccion && (
+          <Checkbox
+            label={`Es autodetraíble`}
+            checked={esAutodetraible}
+            onChange={(e) => setEsAutodetraible(e.currentTarget.checked)}
+            color="cyan"
+            size="xs"
+            disabled={disabled}
+          />
+        )}
+
+        {conDetraccion && (
           <NumberInput
-            label="Porcentaje de detraccion"
+            label="% de detraccion"
             value={porcentajeDetraccion}
             onChange={setPorcentajeDetraccion}
             max={100}
@@ -138,11 +153,7 @@ export const ComprobanteFormPanel = ({
         radius="lg"
         className="bg-zinc-900/60 border border-zinc-800"
       >
-
-        <SimpleGrid
-          cols={{ base: 2, md: 5 }}
-          spacing="sm"
-        >
+        <SimpleGrid cols={{ base: 2, md: 5 }} spacing="sm">
           <Text size="xs" c="gray">
             Subtotal
             <Text size="sm" fw={600} c="zinc.200">
@@ -172,7 +183,6 @@ export const ComprobanteFormPanel = ({
                   S/ {formatNumber(importes.monto_detraccion_soles)}
                 </Text>
               </Text>
-              
             </>
           ) : (
             <Text size="xs" c="gray">
@@ -183,7 +193,9 @@ export const ComprobanteFormPanel = ({
             </Text>
           )}
           <Text size="xs" c="gray">
-            Neto a pagar
+            {conDetraccion && esAutodetraible
+              ? "Total a pagar"
+              : "Neto a pagar"}
             <Text size="sm" fw={800} c="lime.3">
               {simbolo} {formatNumber(importes.neto_a_pagar)}
             </Text>

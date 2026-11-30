@@ -32,6 +32,7 @@ export interface DespachoMineralResumen {
   contratista: string | null;
 
   molino: string | null;
+  molino_ruc?: string | null;
   empleado_registro: string | null;
 
   cantidad_fletes: number;
@@ -86,9 +87,10 @@ export interface FleteDespachoItem {
   placa: string | null;
   licencia_conductor: string | null;
   guia_remitente: string | null;
-  /** 2da guia de remision: se digita al confirmar la llegada al molino. */
+  /** 2da guia de remision: se edita en la informacion del flete. */
   segunda_guia_remitente: string | null;
   peso_guia: number;
+  peso_segunda_guia: number | null;
   codigo_ticket_balanza: string | null;
   peso_bruto: number;
   tara: number;
@@ -131,6 +133,7 @@ export interface ComprobanteDespachoItem {
   codigo_comprobante: string | null;
   fecha_emision: string | null;
   con_detraccion: boolean;
+  es_autodetraible: boolean;
   porcentaje_detraccion: number;
   porcentaje_igv: number;
   subtotal: number;
@@ -149,6 +152,8 @@ export interface ComprobanteDespachoItem {
   /** Solo en el comprobante de flete. */
   id_transportista_mineral: number | null;
   toneladas_cobradas: number | null;
+  /** Solo en el comprobante de molienda. */
+  cantidad_toneladas?: number | null;
   precio_por_tonelada: number | null;
   transportista: string | null;
   /** Moneda del comprobante de flete (solo el flete la define). */
@@ -173,6 +178,7 @@ export interface AnalisisLaboratorioItem {
   id_lote_mineral: number | null;
   id_despacho_mineral: number | null;
   id_comprobante_analisis_despacho: number | null;
+  id_pago_comprobante_analisis_despacho: number | null;
   id_laboratorio: number | null;
   id_cliente: number | null;
   id_empleado_registro: number | null;
@@ -195,6 +201,22 @@ export interface AnalisisLaboratorioItem {
   laboratorio_ruc: string | null;
   cliente: string | null;
   empleado_registro: string | null;
+  pago_directo_medio_pago?: string | null;
+  pago_directo_numero_operacion?: string | null;
+  pago_directo_fecha_hora_pago?: string | null;
+  pago_directo_monto_pagado?: number | null;
+  pago_directo_observacion?: string | null;
+}
+
+export interface DetalleLiquidacionMineralItem {
+  id_detalle_liquidacion_mineral?: number;
+  id_liquidacion_mineral?: number;
+  elemento_quimico: ElementoQuimicoMineral;
+  ley_elemento: number;
+  unidad_medida: string | null;
+  precio: number;
+  unidad_medida_precio: string | null;
+  pagable: number;
 }
 
 export interface LiquidacionMineralItem {
@@ -203,17 +225,15 @@ export interface LiquidacionMineralItem {
   id_cliente: number | null;
   id_empleado_registro: number | null;
   codigo_liquidacion: string | null;
-  elemento_quimico: ElementoQuimicoMineral;
   fecha_liquidacion: string | null;
+  fecha_fijacion: string | null;
   peso_humedo: number;
-  tara: number;
   porcentaje_humedad: number;
   peso_seco: number;
   merma: number;
-  peso_neto: number;
-  ley_elemento: number;
-  porcentaje_recuperacion: number;
-  /** Total de deducciones de la liquidacion (S/ USD). */
+  peso_seco_neto: number;
+  total_pagables: number;
+  /** Total de deducciones de la liquidacion (USD). */
   total_deducciones: number;
   valor_por_tonelada: number;
   porcentaje_igv: number;
@@ -228,6 +248,7 @@ export interface LiquidacionMineralItem {
   estado: EstadoLiquidacionMineral;
   cliente: string | null;
   empleado_registro: string | null;
+  detalles: DetalleLiquidacionMineralItem[];
 }
 
 export interface DespachoMineralDetalle extends DespachoMineralResumen {

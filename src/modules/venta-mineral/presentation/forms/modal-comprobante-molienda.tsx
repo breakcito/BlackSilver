@@ -1,28 +1,48 @@
 import { useMemo, useState } from "react";
-import { Alert, Button, Group, NumberInput, Stack } from "@mantine/core";
+import {
+  Alert,
+  Badge,
+  Button,
+  Group,
+  NumberInput,
+  SimpleGrid,
+  Stack,
+
+} from "@mantine/core";
 import { IconDeviceFloppy, IconX } from "@tabler/icons-react";
 import dayjs from "dayjs";
 import { MultiFilePicker } from "../../../../presentation/utils/archivo/multifile-picker";
-import type { ComprobanteDespachoItem } from "../../service/venta-mineral.responses";
+import type {
+  ComprobanteDespachoItem,
+  FleteDespachoItem,
+} from "../../service/venta-mineral.responses";
 import { ComprobanteFormPanel } from "../components/comprobante-form-panel";
 import { inputClasses } from "../components/input-classes";
 import {
-  calcularImportes,
+  calcularImportesDesdeTotal,
   DETRACCION_ESTANDAR_POR_DEFECTO,
   IGV_POR_DEFECTO,
+  RUC_MOLINO_IOLITE,
+  subtotalFlete,
 } from "./calculos-despacho";
 
 interface Props {
   close: () => void;
+  /** Flete del despacho para precargar las toneladas del peso neto de balanza. */
+  flete?: FleteDespachoItem | null;
+  /** RUC del molino de destino (IOLITE 20606320648 es autodetraible). */
+  molinoRuc?: string | null;
   /** Si viene informado, el modal edita ese comprobante. */
   comprobante?: ComprobanteDespachoItem | null;
   onGuardar: (payload: {
     codigo_comprobante: string;
     fecha_emision: string;
     con_detraccion: boolean;
+    es_autodetraible: boolean;
     porcentaje_detraccion: number;
     porcentaje_igv: number;
-    monto: number;
+    cantidad_toneladas: number;
+    precio_por_tonelada: number;
     evidencias?: File[];
   }) => Promise<boolean>;
 }
@@ -30,14 +50,18 @@ interface Props {
 /**
  * Registro y edicion del comprobante de molienda.
  *
- * Es la factura del molino de destino: un solo comprobante por despacho.
+ * El importe (cantidad_toneladas x precio_por_tonelada) YA incluye IGV,
+ * por lo que se desglosa a partir del total. Por defecto es autodetraible.
  */
 export const ModalComprobanteMolienda = ({
   close,
+  flete,
+  molinoRuc,
   comprobante,
   onGuardar,
 }: Props) => {
   const esEdicion = Boolean(comprobante);
+  const esIolite = (molinoRuc ?? "").trim() === RUC_MOLINO_IOLITE;
 
   const [codigo, setCodigo] = useState(
     () => comprobante?.codigo_comprobante ?? "",
@@ -50,6 +74,9 @@ export const ModalComprobanteMolienda = ({
   const [conDetraccion, setConDetraccion] = useState(
     () => comprobante?.con_detraccion ?? true,
   );
+  const [esAutodetraible, setEsAutodetraible] = useState(
+    () => comprobante?.es_autodetraible ?? true,
+  );
   const [porcentajeDetraccion, setPorcentajeDetraccion] = useState<
     number | string
   >(
@@ -58,21 +85,46 @@ export const ModalComprobanteMolienda = ({
   const [porcentajeIgv, setPorcentajeIgv] = useState<number | string>(
     () => comprobante?.porcentaje_igv ?? IGV_POR_DEFECTO,
   );
-  const [monto, setMonto] = useState<number | string>(
-    () => comprobante?.subtotal ?? 0,
+  const [cantidadToneladas, setCantidadToneladas] = useState<number | string>(
+    () => {
+      if (comprobante?.cantidad_toneladas)
+        return comprobante.cantidad_toneladas;
+      const pesoNeto = Number(flete?.peso_neto ?? 0);
+      if (pesoNeto > 0) return pesoNeto;
+      return Number(flete?.peso_guia ?? 0);
+    },
+  );
+  const [precioPorTonelada, setPrecioPorTonelada] = useState<number | string>(
+    () => comprobante?.precio_por_tonelada ?? 0,
   );
   const [archivos, setArchivos] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const totalBruto = useMemo(
+    () =>
+      subtotalFlete(
+        Number(cantidadToneladas) || 0,
+        Number(precioPorTonelada) || 0,
+      ),
+    [cantidadToneladas, precioPorTonelada],
+  );
+
   const importes = useMemo(
     () =>
-      calcularImportes(
-        Number(monto) || 0,
+      calcularImportesDesdeTotal(
+        totalBruto,
         Number(porcentajeIgv) || 0,
         conDetraccion ? Number(porcentajeDetraccion) || 0 : 0,
+        conDetraccion && esAutodetraible,
       ),
-    [monto, porcentajeIgv, porcentajeDetraccion, conDetraccion],
+    [
+      totalBruto,
+      porcentajeIgv,
+      porcentajeDetraccion,
+      conDetraccion,
+      esAutodetraible,
+    ],
   );
 
   const handleSubmit = async () => {
@@ -86,8 +138,12 @@ export const ModalComprobanteMolienda = ({
       setError("Ingresa la fecha de emision");
       return;
     }
-    if ((Number(monto) || 0) <= 0) {
-      setError("Ingresa el monto de la molienda");
+    if ((Number(cantidadToneladas) || 0) <= 0) {
+      setError("Ingresa la cantidad de toneladas");
+      return;
+    }
+    if ((Number(precioPorTonelada) || 0) <= 0) {
+      setError("Ingresa el precio por tonelada");
       return;
     }
 
@@ -96,9 +152,11 @@ export const ModalComprobanteMolienda = ({
       codigo_comprobante: codigo.trim().toUpperCase(),
       fecha_emision: fecha,
       con_detraccion: conDetraccion,
+      es_autodetraible: conDetraccion && esAutodetraible,
       porcentaje_detraccion: Number(porcentajeDetraccion) || 0,
       porcentaje_igv: Number(porcentajeIgv) || 0,
-      monto: Number(monto) || 0,
+      cantidad_toneladas: Number(cantidadToneladas) || 0,
+      precio_por_tonelada: Number(precioPorTonelada) || 0,
       evidencias: archivos.length > 0 ? archivos : undefined,
     });
     setSaving(false);
@@ -114,6 +172,37 @@ export const ModalComprobanteMolienda = ({
         </Alert>
       )}
 
+      {esIolite && (
+        <Badge color="cyan" variant="light" size="sm" radius="sm">
+          Molino IOLITE · Autodetraíble
+        </Badge>
+      )}
+
+      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+        <NumberInput
+          label="Cantidad de toneladas (tn)"
+          value={cantidadToneladas}
+          onChange={setCantidadToneladas}
+          hideControls
+          disabled={saving}
+          classNames={inputClasses}
+          size="xs"
+          radius="lg"
+          required
+        />
+        <NumberInput
+          label="Precio por tonelada (S/)"
+          value={precioPorTonelada}
+          onChange={setPrecioPorTonelada}
+          hideControls
+          disabled={saving}
+          classNames={inputClasses}
+          size="xs"
+          radius="lg"
+          required
+        />
+      </SimpleGrid>
+
       <ComprobanteFormPanel
         codigo={codigo}
         setCodigo={setCodigo}
@@ -121,26 +210,14 @@ export const ModalComprobanteMolienda = ({
         setFecha={setFecha}
         conDetraccion={conDetraccion}
         setConDetraccion={setConDetraccion}
+        esAutodetraible={esAutodetraible}
+        setEsAutodetraible={setEsAutodetraible}
         porcentajeDetraccion={porcentajeDetraccion}
         setPorcentajeDetraccion={setPorcentajeDetraccion}
         porcentajeIgv={porcentajeIgv}
         setPorcentajeIgv={setPorcentajeIgv}
         importes={importes}
         disabled={saving}
-        igvEnFila2
-        campoFila1={
-          <NumberInput
-            label="Monto de la molienda (S/)"
-            value={monto}
-            onChange={setMonto}
-            hideControls
-            disabled={saving}
-            classNames={inputClasses}
-            size="xs"
-            radius="lg"
-            required
-          />
-        }
       />
 
       <MultiFilePicker

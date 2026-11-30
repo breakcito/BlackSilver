@@ -92,6 +92,7 @@ interface Props {
   onEliminarAnalisis: (
     analisis: AnalisisLaboratorioItem,
   ) => void | Promise<unknown>;
+  onRegistrarPagoDirectoAnalisis: (analisis?: AnalisisLaboratorioItem) => void;
   onRegistrarLiquidacion: () => void;
   onEditarLiquidacion: (liquidacion: LiquidacionMineralItem) => void;
   onEliminarLiquidacion: (
@@ -132,19 +133,6 @@ const CuadroElemento = ({ elemento }: { elemento: string }) => {
 };
 
 /**
- * Color de cada elemento quimico en el listado de liquidaciones.
- */
-const COLOR_ELEMENTO_QUIMICO = {
-  Oro: "yellow",
-  Plata: "gray",
-  Cobre: "orange",
-  Zinc: "teal",
-  Arsenico: "grape",
-  Hierro: "blue",
-  Plomo: "indigo",
-} as const;
-
-/**
  * Tarjeta de una liquidacion de mineral.
  *
  * Los datos van en una sola linea con el criterio de la cabecera del
@@ -174,24 +162,26 @@ const TarjetaLiquidacion = ({
   >
     <Group justify="space-between" wrap="nowrap" align="flex-start">
       <div className="min-w-0">
-        {/* Elemento, codigo, estado y cliente */}
+        {/* Codigo, elementos, estado y cliente */}
         <Group gap="xs" align="center" wrap="wrap">
-          <CuadroElemento elemento={liquidacion.elemento_quimico} />
+          {(liquidacion.detalles ?? []).length > 0 && (
+            <Group gap={4} wrap="wrap">
+              {(liquidacion.detalles ?? []).map((det, idx) => (
+                <Tooltip
+                  key={`${det.elemento_quimico}-${idx}`}
+                  label={`${det.elemento_quimico}: Pagable $ ${formatNumber(det.pagable)}`}
+                  withArrow
+                >
+                  <span>
+                    <CuadroElemento elemento={det.elemento_quimico} />
+                  </span>
+                </Tooltip>
+              ))}
+            </Group>
+          )}
           <Text size="sm" fw={700} c="zinc.100" className="font-mono">
             {liquidacion.codigo_liquidacion ?? "Sin codigo"}
           </Text>
-          <Badge
-            color={
-              COLOR_ELEMENTO_QUIMICO[
-                liquidacion.elemento_quimico as keyof typeof COLOR_ELEMENTO_QUIMICO
-              ] ?? "gray"
-            }
-            variant="light"
-            size="sm"
-            radius="sm"
-          >
-            {liquidacion.elemento_quimico}
-          </Badge>
           <Badge
             color={
               liquidacion.estado === EstadoLiquidacionMineral.Pagada
@@ -222,7 +212,7 @@ const TarjetaLiquidacion = ({
           </Text>
         </Group>
 
-        {/* Pesos, ley, valor y deducciones en una sola linea */}
+        {/* Pesos, pagables, deducciones y valor por TM */}
         <Group gap="xs" mt={8} align="center" wrap="wrap">
           <Text size="xs" c="gray">
             TMS{" "}
@@ -232,30 +222,30 @@ const TarjetaLiquidacion = ({
           </Text>
           <Divider orientation="vertical" />
           <Text size="xs" c="gray">
-            Neto{" "}
+            TMSN{" "}
             <Text span size="xs" fw={700} c="pink">
-              {formatNumber(liquidacion.peso_neto)} t
+              {formatNumber(liquidacion.peso_seco_neto)} t
             </Text>
           </Text>
           <Divider orientation="vertical" />
           <Text size="xs" c="gray">
-            Ley{" "}
+            Pagables{" "}
             <Text span size="xs" fw={700} c="cyan">
-              {formatNumber(liquidacion.ley_elemento)}
-            </Text>
-          </Text>
-          <Divider orientation="vertical" />
-          <Text size="xs" c="gray">
-            Valor{" "}
-            <Text span size="xs" fw={700} c="orange.3">
-              $ {formatNumber(liquidacion.valor_por_tonelada)}/t
+              $ {formatNumber(liquidacion.total_pagables)}
             </Text>
           </Text>
           <Divider orientation="vertical" />
           <Text size="xs" c="gray">
             Deducciones{" "}
-            <Text span size="xs" fw={700} c="lime.3">
+            <Text span size="xs" fw={700} c="orange.3">
               $ {formatNumber(liquidacion.total_deducciones)}
+            </Text>
+          </Text>
+          <Divider orientation="vertical" />
+          <Text size="xs" c="gray">
+            Valor{" "}
+            <Text span size="xs" fw={700} c="lime.3">
+              $ {formatNumber(liquidacion.valor_por_tonelada)}/t
             </Text>
           </Text>
         </Group>
@@ -456,54 +446,87 @@ const TarjetaAnalisis = ({
   analisis,
   onEditar,
   onEliminar,
+  // onPagoDirecto,
 }: {
   analisis: AnalisisLaboratorioItem;
   onEditar: () => void;
   onEliminar: () => void;
-}) => (
-  <Paper
-    p="sm"
-    radius="md"
-    className="bg-zinc-900/60 border border-zinc-800/70"
-  >
-    {/* Codigo, badge y datos del laboratorio en la misma linea */}
-    <Stack gap={"2"}>
-      <Group justify="space-between" align="center">
-        <Group gap="xs" align="center" wrap="wrap">
-          <Text
-            size="xs"
-            fw={700}
-            c="white"
-            className="font-mono uppercase"
-            mt={2}
-          >
-            {analisis.codigo_cliente ?? "Sin codigo"}
-          </Text>
-          {/* <Badge
-            color={analisis.asumido_por === "Propio" ? "indigo" : "gray"}
-            variant="light"
-            size="sm"
-            radius="sm"
-          >
-            {analisis.asumido_por === "Propio"
-              ? "Asume la empresa"
-              : "Asume el cliente"}
-          </Badge> */}
-          <AccionesAnalisis onEditar={onEditar} onEliminar={onEliminar} />
+  onPagoDirecto?: () => void;
+}) => {
+  const pagadoDirecto = Boolean(analisis.id_pago_comprobante_analisis_despacho);
+
+  return (
+    <Paper
+      p="sm"
+      radius="md"
+      className="bg-zinc-900/60 border border-zinc-800/70"
+    >
+      {/* Codigo, badge y datos del laboratorio en la misma linea */}
+      <Stack gap={"2"}>
+        <Group justify="space-between" align="center">
+          <Group gap="xs" align="center" wrap="wrap">
+            <Text
+              size="xs"
+              fw={700}
+              c="white"
+              className="font-mono uppercase"
+              mt={2}
+            >
+              {analisis.codigo_cliente ?? "Sin codigo"}
+            </Text>
+            {pagadoDirecto ? (
+              <Badge color="green" variant="light" size="xs" radius="sm">
+                Pagado directo
+              </Badge>
+            ) : (
+              <AccionesAnalisis onEditar={onEditar} onEliminar={onEliminar} />
+            )}
+          </Group>
+
+          <Group gap={4} wrap="nowrap">
+            <Text size="sm" fw={700} c="orange.3">
+              S/ {formatNumber(analisis.costo_servicio)}
+            </Text>
+          </Group>
         </Group>
 
-        <Group gap={4} wrap="nowrap">
-          <Text size="sm" fw={700} c="orange.3">
-            S/ {formatNumber(analisis.costo_servicio)}
-          </Text>
-        </Group>
-      </Group>
+        <DatosAnalisis analisis={analisis} />
+        <LeyesAnalisis analisis={analisis} />
 
-      <DatosAnalisis analisis={analisis} />
-      <LeyesAnalisis analisis={analisis} />
-    </Stack>
-  </Paper>
-);
+        {pagadoDirecto && analisis.pago_directo_fecha_hora_pago && (
+          <div className="mt-2 p-1.5 rounded-md bg-teal-950/70 text-[11px] text-zinc-300">
+            {dayjs(analisis.pago_directo_fecha_hora_pago).format(
+              "DD/MM/YYYY HH:mm",
+            )}{" "}
+            · {analisis.pago_directo_medio_pago}
+            {analisis.pago_directo_numero_operacion
+              ? ` · ${analisis.pago_directo_numero_operacion}`
+              : ""}{" "}
+            ·{" "}
+            <span className="font-semibold text-teal-300">
+              S/ {formatNumber(analisis.pago_directo_monto_pagado ?? 0)}
+            </span>
+          </div>
+        )}
+
+        {/* {!pagadoDirecto && onPagoDirecto && (
+          <Group justify="flex-end" mt={6}>
+            <Button
+              size="compact-xs"
+              radius="md"
+              variant="light"
+              color="teal"
+              leftSection={<IconCash size={12} />}
+              onClick={onPagoDirecto}
+            >
+              Pagar directo
+            </Button>
+          </Group>
+        )} */}
+      </Stack>
+    </Paper>
+  );
+};
 
 /**
  * Fila de un analisis DENTRO de la tarjeta de su factura.
@@ -641,11 +664,13 @@ const TarjetaFacturaAnalisis = ({
                 {saldoPendiente && pendientes && (
                   <>
                     <Text size="xs" fw={700} c="blue.3">
-                      {`Neto pendiente ${simboloMoneda(comprobante.moneda)} ${formatNumber(pendientes.neto)}`}
+                      {`${comprobante.es_autodetraible ? "Total pendiente" : "Neto pendiente"} ${simboloMoneda(comprobante.moneda)} ${formatNumber(pendientes.neto)}`}
                     </Text>
-                    <Text size="xs" fw={700} c="yellow.3">
-                      {`Detraccion pendiente ${simboloMoneda(comprobante.moneda)} ${formatNumber(pendientes.detraccion)}`}
-                    </Text>
+                    {!comprobante.es_autodetraible && (
+                      <Text size="xs" fw={700} c="yellow.3">
+                        {`Detraccion pendiente S/ ${formatNumber(pendientes.detraccion)}`}
+                      </Text>
+                    )}
                   </>
                 )}
 
@@ -761,6 +786,7 @@ export const DespachoDetalle = ({
   onRegistrarAnalisis,
   onEditarAnalisis,
   onEliminarAnalisis,
+  onRegistrarPagoDirectoAnalisis,
   onRegistrarLiquidacion,
   onEditarLiquidacion,
   onEliminarLiquidacion,
@@ -821,9 +847,36 @@ export const DespachoDetalle = ({
   );
 
   const analisisSinFacturar = useMemo(
-    () => analisisEmpresa.filter((a) => !a.id_comprobante_analisis_despacho),
+    () =>
+      analisisEmpresa.filter(
+        (a) =>
+          !a.id_comprobante_analisis_despacho &&
+          !a.id_pago_comprobante_analisis_despacho,
+      ),
     [analisisEmpresa],
   );
+
+  const analisisPagoDirecto = useMemo(
+    () =>
+      analisisEmpresa.filter(
+        (a) =>
+          !a.id_comprobante_analisis_despacho &&
+          !!a.id_pago_comprobante_analisis_despacho,
+      ),
+    [analisisEmpresa],
+  );
+
+  /** Analisis de la empresa agrupados por el pago directo que los cubre. */
+  const analisisPorPagoDirecto = useMemo(() => {
+    const porPago = new Map<number, AnalisisLaboratorioItem[]>();
+
+    analisisPagoDirecto.forEach((analisis) => {
+      const id = analisis.id_pago_comprobante_analisis_despacho as number;
+      porPago.set(id, [...(porPago.get(id) ?? []), analisis]);
+    });
+
+    return Array.from(porPago.entries());
+  }, [analisisPagoDirecto]);
 
   const analisisFacturados = useMemo(
     () => analisisEmpresa.filter((a) => !!a.id_comprobante_analisis_despacho),
@@ -915,7 +968,11 @@ export const DespachoDetalle = ({
                       <Group gap="xs" wrap="nowrap" className="min-w-0">
                         <Badge
                           color={
-                            gasto.tipo_gasto === "Winche" ? "orange" : "cyan"
+                            gasto.tipo_gasto === "Winche"
+                              ? "orange"
+                              : gasto.tipo_gasto === "Viáticos"
+                                ? "violet"
+                                : "cyan"
                           }
                           variant="light"
                           size="sm"
@@ -1092,7 +1149,8 @@ export const DespachoDetalle = ({
                       <Text size="xs" c="gray">
                         1ra Guia{" "}
                         <Text span size="xs" fw={700} c="pink">
-                          {flete.guia_remitente ?? "-"}
+                          {flete.guia_remitente ?? "-"} |{" "}
+                          {formatNumber(flete.peso_guia)} t
                         </Text>
                       </Text>
 
@@ -1100,22 +1158,8 @@ export const DespachoDetalle = ({
                       <Text size="xs" c="gray">
                         2da Guia{" "}
                         <Text span size="xs" fw={700} c="cyan">
-                          {flete.segunda_guia_remitente ?? "-"}
-                        </Text>
-                      </Text>
-
-                      <Divider orientation="vertical" />
-                      <Text size="xs" c="gray">
-                        Peso 1ra guia{" "}
-                        <Text span size="xs" fw={700} c="blue">
-                          {formatNumber(flete.peso_guia)} t
-                        </Text>
-                      </Text>
-                      <Divider orientation="vertical" />
-                      <Text size="xs" c="gray">
-                        Peso neto{" "}
-                        <Text span size="xs" fw={700} c="pink">
-                          {formatNumber(flete.peso_neto)} t
+                          {flete.segunda_guia_remitente ?? "-"} |{" "}
+                          {formatNumber(flete.peso_segunda_guia ?? 0)} t
                         </Text>
                       </Text>
 
@@ -1124,6 +1168,9 @@ export const DespachoDetalle = ({
                         Ticket{" "}
                         <Text span size="xs" fw={700} c="orange.3">
                           {flete.codigo_ticket_balanza ?? "-"}
+                          {Number(flete.peso_neto) > 0
+                            ? ` | ${formatNumber(flete.peso_neto)} t`
+                            : ""}
                         </Text>
                       </Text>
                       <Tooltip
@@ -1143,7 +1190,7 @@ export const DespachoDetalle = ({
                           <PencilSquareIcon className="size-4" />
                         </ActionIcon>
                       </Tooltip>
-                      <Divider orientation="vertical" />
+                      {/* <Divider orientation="vertical" />
                       <Text size="xs" c="gray">
                         F. Pesaje{" "}
                         <Text span size="xs" fw={700} c="lime.3">
@@ -1153,7 +1200,7 @@ export const DespachoDetalle = ({
                               )
                             : "-"}
                         </Text>
-                      </Text>
+                      </Text> */}
                     </>
                   )}
                 </Group>
@@ -1172,7 +1219,7 @@ export const DespachoDetalle = ({
               <Divider my="sm" className="border-zinc-800" />
 
               {detalle.comprobantes_flete.length === 0 ? (
-                <Group justify="space-between" align="center" gap="sm">
+                <Group justify="" align="center" gap="sm">
                   <Text size="xs" c="gray">
                     Sin comprobante de flete. Se factura la carga del despacho
                     al precio por tonelada.
@@ -1340,21 +1387,33 @@ export const DespachoDetalle = ({
                         </Badge>
                       </Group>
                       {analisisSinFacturar.length > 0 && (
-                        <Button
-                          size="compact-xs"
-                          radius="md"
-                          variant="light"
-                          color="teal"
-                          leftSection={<IconReceipt size={12} />}
-                          onClick={() =>
-                            onRegistrarComprobante(
-                              "analisis",
-                              analisisSinFacturar,
-                            )
-                          }
-                        >
-                          Facturar analisis
-                        </Button>
+                        <Group gap="xs">
+                          <Button
+                            size="compact-xs"
+                            radius="md"
+                            variant="light"
+                            color="teal"
+                            leftSection={<IconReceipt size={12} />}
+                            onClick={() =>
+                              onRegistrarComprobante(
+                                "analisis",
+                                analisisSinFacturar,
+                              )
+                            }
+                          >
+                            Facturar analisis
+                          </Button>
+                          <Button
+                            size="compact-xs"
+                            radius="md"
+                            variant="light"
+                            color="green"
+                            leftSection={<IconCash size={12} />}
+                            onClick={() => onRegistrarPagoDirectoAnalisis()}
+                          >
+                            Pago directo
+                          </Button>
+                        </Group>
                       )}
                     </Group>
 
@@ -1369,6 +1428,9 @@ export const DespachoDetalle = ({
                             key={analisis.id_analisis_laboratorio}
                             analisis={analisis}
                             onEditar={() => onEditarAnalisis(analisis)}
+                            onPagoDirecto={() =>
+                              onRegistrarPagoDirectoAnalisis(analisis)
+                            }
                             onEliminar={() =>
                               setAEliminar({
                                 titulo: "Eliminar analisis",
@@ -1382,6 +1444,109 @@ export const DespachoDetalle = ({
                       </SimpleGrid>
                     )}
                   </div>
+
+                  {/* GRUPO 1B: analisis de la empresa pagados directamente (agrupados por pago) */}
+                  {analisisPagoDirecto.length > 0 && (
+                    <div>
+                      <Group gap="xs" mb="xs">
+                        <Text size="xs" fw={700} c="green.3">
+                          De la empresa · pago directo
+                        </Text>
+                        <Badge
+                          color="green"
+                          variant="light"
+                          size="xs"
+                          radius="sm"
+                        >
+                          {analisisPagoDirecto.length}
+                        </Badge>
+                      </Group>
+
+                      <SimpleGrid cols={{ base: 1, md: 2 }} spacing="xs">
+                        {analisisPorPagoDirecto.map(([idPago, lista]) => {
+                          const primero = lista[0];
+                          return (
+                            <Paper
+                              key={idPago}
+                              p="sm"
+                              radius="md"
+                              className="bg-zinc-900/60 border border-zinc-800/70"
+                            >
+                              <Group
+                                justify="space-between"
+                                align="center"
+                                wrap="wrap"
+                                gap="xs"
+                                mb="xs"
+                              >
+                                <Group gap="xs" align="center" wrap="wrap">
+                                  <IconCash
+                                    size={16}
+                                    className="text-green-400 shrink-0"
+                                  />
+                                  <Badge
+                                    color="green"
+                                    variant="light"
+                                    size="sm"
+                                    radius="sm"
+                                  >
+                                    Pago directo
+                                  </Badge>
+                                  {primero?.pago_directo_fecha_hora_pago && (
+                                    <Text size="xs" c="zinc.3">
+                                      {dayjs(
+                                        primero.pago_directo_fecha_hora_pago,
+                                      ).format("DD/MM/YYYY HH:mm")}
+                                      {primero.pago_directo_medio_pago
+                                        ? ` · ${primero.pago_directo_medio_pago}`
+                                        : ""}
+                                      {primero.pago_directo_numero_operacion
+                                        ? ` · ${primero.pago_directo_numero_operacion}`
+                                        : ""}
+                                    </Text>
+                                  )}
+                                </Group>
+                                <Text size="sm" fw={700} c="green.3">
+                                  S/{" "}
+                                  {formatNumber(
+                                    primero?.pago_directo_monto_pagado ?? 0,
+                                  )}
+                                </Text>
+                              </Group>
+
+                              <SimpleGrid
+                                cols={{ base: 1, sm: 2 }}
+                                spacing="xs"
+                              >
+                                {lista.map((a) => (
+                                  <div
+                                    key={a.id_analisis_laboratorio}
+                                    className="p-2 rounded-lg border border-zinc-800/80 bg-zinc-950/40"
+                                  >
+                                    <Group justify="space-between" mb={2}>
+                                      <Text
+                                        size="xs"
+                                        c="white"
+                                        fw={600}
+                                        className="uppercase"
+                                      >
+                                        {a.codigo_cliente ?? "Sin codigo"}
+                                      </Text>
+                                      <Text size="xs" fw={700} c="orange.3">
+                                        S/ {formatNumber(a.costo_servicio)}
+                                      </Text>
+                                    </Group>
+                                    <DatosAnalisis analisis={a} />
+                                    <LeyesAnalisis analisis={a} />
+                                  </div>
+                                ))}
+                              </SimpleGrid>
+                            </Paper>
+                          );
+                        })}
+                      </SimpleGrid>
+                    </div>
+                  )}
 
                   {/* GRUPO 2: analisis de la empresa ya facturados */}
                   {analisisFacturados.length > 0 && (
@@ -1541,7 +1706,11 @@ export const DespachoDetalle = ({
                   acordadas con el cliente.
                 </Text>
               ) : (
-                <SimpleGrid cols={{ base: 1, md: 2 }} spacing="xs" className="mr-4">
+                <SimpleGrid
+                  cols={{ base: 1, md: 2 }}
+                  spacing="xs"
+                  className="mr-4"
+                >
                   {detalle.liquidaciones.map((liquidacion) => {
                     const comprobante = detalle.comprobantes_liquidacion.find(
                       (c) =>

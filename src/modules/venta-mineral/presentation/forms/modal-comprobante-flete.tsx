@@ -41,6 +41,7 @@ interface Props {
     codigo_comprobante: string;
     fecha_emision: string;
     con_detraccion: boolean;
+    es_autodetraible: boolean;
     porcentaje_detraccion: number;
     porcentaje_igv: number;
     id_fletes: number[];
@@ -82,6 +83,9 @@ export const ModalComprobanteFlete = ({
   );
   const [conDetraccion, setConDetraccion] = useState(
     () => comprobante?.con_detraccion ?? true,
+  );
+  const [esAutodetraible, setEsAutodetraible] = useState(
+    () => comprobante?.es_autodetraible ?? false,
   );
   const [porcentajeDetraccion, setPorcentajeDetraccion] = useState<
     number | string
@@ -148,12 +152,15 @@ export const ModalComprobanteFlete = ({
         Number(porcentajeIgv) || 0,
         conDetraccion ? Number(porcentajeDetraccion) || 0 : 0,
         esDolar ? tipoCambioNum : 1,
+        conDetraccion && esAutodetraible,
+        esDolar,
       ),
     [
       subtotal,
       porcentajeIgv,
       porcentajeDetraccion,
       conDetraccion,
+      esAutodetraible,
       esDolar,
       tipoCambioNum,
     ],
@@ -203,6 +210,7 @@ export const ModalComprobanteFlete = ({
       codigo_comprobante: codigo.trim().toUpperCase(),
       fecha_emision: fecha,
       con_detraccion: conDetraccion,
+      es_autodetraible: conDetraccion && esAutodetraible,
       porcentaje_detraccion: Number(porcentajeDetraccion) || 0,
       porcentaje_igv: Number(porcentajeIgv) || 0,
       id_fletes: [idFlete],
@@ -234,7 +242,7 @@ export const ModalComprobanteFlete = ({
         >
           <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm">
             <div>
-              <Text size="xs" c="dimmed">
+              <Text size="xs" c="gray">
                 Unidad
               </Text>
               <Text size="xs" fw={600} c="zinc.200">
@@ -242,7 +250,7 @@ export const ModalComprobanteFlete = ({
               </Text>
             </div>
             <div>
-              <Text size="xs" c="dimmed">
+              <Text size="xs" c="gray">
                 Transportista
               </Text>
               <Text size="xs" fw={600} c="zinc.200">
@@ -250,8 +258,8 @@ export const ModalComprobanteFlete = ({
               </Text>
             </div>
             <div>
-              <Text size="xs" c="dimmed">
-                Guia
+              <Text size="xs" c="gray">
+                1ra Guia
               </Text>
               <Text size="xs" fw={600} c="zinc.200">
                 {flete.guia_remitente ?? "-"}
@@ -266,8 +274,8 @@ export const ModalComprobanteFlete = ({
               classNames={inputClasses}
               size="xs"
               radius="lg"
-              suffix=" t"
               required
+              className="relative bottom-2"
             />
           </SimpleGrid>
         </Paper>
@@ -312,6 +320,8 @@ export const ModalComprobanteFlete = ({
         setFecha={setFecha}
         conDetraccion={conDetraccion}
         setConDetraccion={setConDetraccion}
+        esAutodetraible={esAutodetraible}
+        setEsAutodetraible={setEsAutodetraible}
         porcentajeDetraccion={porcentajeDetraccion}
         setPorcentajeDetraccion={setPorcentajeDetraccion}
         porcentajeIgv={porcentajeIgv}

@@ -36,6 +36,9 @@ const appendComprobanteComunes = (
   formData.append("codigo_comprobante", payload.codigo_comprobante);
   formData.append("fecha_emision", payload.fecha_emision);
   formData.append("con_detraccion", payload.con_detraccion ? "1" : "0");
+  if (payload.es_autodetraible !== undefined) {
+    formData.append("es_autodetraible", payload.es_autodetraible ? "1" : "0");
+  }
   formData.append(
     "porcentaje_detraccion",
     String(payload.porcentaje_detraccion ?? 0),
@@ -54,6 +57,11 @@ const appendComprobanteComunes = (
     formData.append(
       "toneladas_cobradas",
       String(payload.toneladas_cobradas),
+    );
+  if (payload.cantidad_toneladas !== undefined)
+    formData.append(
+      "cantidad_toneladas",
+      String(payload.cantidad_toneladas),
     );
   if (payload.precio_por_tonelada !== undefined)
     formData.append(
@@ -269,8 +277,6 @@ export const VentaMineralService = {
   ): Promise<IRespuesta<FleteDespachoItem>> => {
     const formData = new FormData();
     formData.append("codigo_ticket_balanza", payload.codigo_ticket_balanza);
-    if (payload.segunda_guia_remitente)
-      formData.append("segunda_guia_remitente", payload.segunda_guia_remitente);
     formData.append("peso_bruto", String(payload.peso_bruto));
     formData.append("tara", String(payload.tara));
     formData.append("fecha_hora_pesaje", payload.fecha_hora_pesaje);
@@ -302,6 +308,13 @@ export const VentaMineralService = {
     if (payload.guia_remitente)
       formData.append("guia_remitente", payload.guia_remitente);
     formData.append("peso_guia", String(payload.peso_guia));
+    if (payload.segunda_guia_remitente)
+      formData.append("segunda_guia_remitente", payload.segunda_guia_remitente);
+    if (
+      payload.peso_segunda_guia !== undefined &&
+      payload.peso_segunda_guia !== null
+    )
+      formData.append("peso_segunda_guia", String(payload.peso_segunda_guia));
     if (payload.largo !== undefined && payload.largo !== null)
       formData.append("largo", String(payload.largo));
     if (payload.ancho !== undefined && payload.ancho !== null)
@@ -414,6 +427,41 @@ export const VentaMineralService = {
     const { data } = await api.delete<IRespuesta<null>>(
       `${PATH}/analisis/${idAnalisis}`,
     );
+    return data;
+  },
+
+  registrarPagoDirectoAnalisis: async (
+    idDespacho: number,
+    payload: Omit<RegistrarPagoRequest, "es_para_detraccion"> & {
+      id_analisis: number[];
+    },
+  ): Promise<IRespuesta<{ id_pago: number; id_analisis: number[] }>> => {
+    const formData = new FormData();
+    payload.id_analisis.forEach((id) =>
+      formData.append("id_analisis[]", String(id)),
+    );
+    formData.append("medio_pago", payload.medio_pago);
+    formData.append("fecha_hora_pago", payload.fecha_hora_pago);
+    formData.append("monto_pagado", String(payload.monto_pagado));
+    if (payload.numero_operacion)
+      formData.append("numero_operacion", payload.numero_operacion);
+    if (payload.id_cuenta_bancaria_empresa)
+      formData.append(
+        "id_cuenta_bancaria_empresa",
+        String(payload.id_cuenta_bancaria_empresa),
+      );
+    if (payload.observacion)
+      formData.append("observacion", payload.observacion);
+
+    (payload.evidencias ?? []).forEach((file) =>
+      formData.append("evidencias[]", file),
+    );
+
+    const { data } = await api.post<
+      IRespuesta<{ id_pago: number; id_analisis: number[] }>
+    >(`${PATH}/despachos/${idDespacho}/analisis/pago-directo`, formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
     return data;
   },
 

@@ -87,6 +87,11 @@ export const ComprobanteCard = ({
             >
               {comprobante.estado}
             </Badge>
+            {comprobante.con_detraccion && comprobante.es_autodetraible && (
+              <Badge color="cyan" variant="light" size="sm" radius="sm">
+                Autodetraíble
+              </Badge>
+            )}
             <Divider orientation="vertical" />
             <Text size="xs" fw={700} c="pink.3" truncate>
               {etiqueta || "-"}
@@ -194,7 +199,7 @@ export const ComprobanteCard = ({
 
         <div>
           <Text size="xs" c="gray">
-            Neto a pagar
+            {comprobante.es_autodetraible ? "Total a pagar" : "Neto a pagar"}
           </Text>
           <Text size="sm" fw={700} c="lime.3">
             {simbolo} {formatNumber(comprobante.neto_a_pagar)}
@@ -202,7 +207,9 @@ export const ComprobanteCard = ({
         </div>
         <div>
           <Text size="xs" c="gray">
-            Neto pendiente
+            {comprobante.es_autodetraible
+              ? "Total pendiente"
+              : "Neto pendiente"}
           </Text>
           <Text
             size="sm"
@@ -216,13 +223,19 @@ export const ComprobanteCard = ({
           <Text size="xs" c="gray">
             Detracción pendiente
           </Text>
-          <Text
-            size="sm"
-            fw={700}
-            c={pendienteDetraccion > 0 ? "yellow.3" : "green.3"}
-          >
-            S/ {formatNumber(pendienteDetraccion)}
-          </Text>
+          {comprobante.es_autodetraible ? (
+            <Text size="sm" fw={600} c="cyan.3">
+              Autodetraída
+            </Text>
+          ) : (
+            <Text
+              size="sm"
+              fw={700}
+              c={pendienteDetraccion > 0 ? "yellow.3" : "green.3"}
+            >
+              S/ {formatNumber(pendienteDetraccion)}
+            </Text>
+          )}
         </div>
       </div>
 
