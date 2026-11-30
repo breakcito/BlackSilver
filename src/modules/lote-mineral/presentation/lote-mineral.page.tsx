@@ -56,7 +56,7 @@ const IndicadorSacos = ({
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-zinc-500 text-xs font-medium">Sacos</span>
+        <span className="text-zinc-400 text-xs font-medium">Sacos</span>
 
         <div className="flex items-center gap-1">
           <span
@@ -65,7 +65,7 @@ const IndicadorSacos = ({
             }`}
           >
             {formatNumber(sacos)}
-            <span className="text-zinc-500 font-medium">
+            <span className="text-zinc-400 font-medium">
               {" "}
               / {SACOS_POR_LOTE}
             </span>
@@ -173,7 +173,7 @@ export const LoteMineralPage = () => {
           classNames={{
             label: "text-zinc-400 text-xs font-semibold mb-1 ml-1",
             input:
-              "bg-zinc-900/50 border-zinc-800 focus:border-zinc-300 focus:ring-1 focus:ring-zinc-300 text-white placeholder:text-zinc-500 transition-all",
+              "bg-zinc-900/50 border-zinc-800 focus:border-zinc-300 focus:ring-1 focus:ring-zinc-300 text-white placeholder:text-zinc-400 transition-all",
           }}
         />
         <div className="flex items-end gap-2 shrink-0">
@@ -236,7 +236,7 @@ export const LoteMineralPage = () => {
       ) : lotesFiltrados.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 bg-zinc-900/20 rounded-2xl border border-dashed border-zinc-800">
           <Squares2X2Icon className="size-10 text-zinc-700 mb-3" />
-          <p className="text-zinc-500 text-sm font-medium">
+          <p className="text-zinc-400 text-sm font-medium">
             No se encontraron lotes de mineral
           </p>
         </div>
@@ -288,7 +288,7 @@ export const LoteMineralPage = () => {
 
               <div className="space-y-2 mt-2 flex-1 px-1">
                 <div className="flex items-center justify-between">
-                  <span className="text-zinc-500 text-xs font-medium">
+                  <span className="text-zinc-400 text-xs font-medium">
                     Contratista
                   </span>
                   <span className="text-zinc-300 text-xs font-medium">
@@ -296,7 +296,7 @@ export const LoteMineralPage = () => {
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-zinc-500 text-xs font-medium">
+                  <span className="text-zinc-400 text-xs font-medium">
                     Mina
                   </span>
                   <span className="text-zinc-300 text-xs font-medium">
@@ -305,7 +305,7 @@ export const LoteMineralPage = () => {
                 </div>
                 {lote.labor && (
                   <div className="flex items-center justify-between">
-                    <span className="text-zinc-500 text-xs font-medium">
+                    <span className="text-zinc-400 text-xs font-medium">
                       Labor
                     </span>
                     <span className="text-zinc-300 text-xs font-medium">
@@ -315,7 +315,7 @@ export const LoteMineralPage = () => {
                 )}
                 {lote.fecha_inicio_produccion && (
                   <div className="flex items-center justify-between">
-                    <span className="text-zinc-500 text-xs font-medium">
+                    <span className="text-zinc-400 text-xs font-medium">
                       Inicio Producción
                     </span>
                     <span className="text-emerald-400 text-xs font-bold">
@@ -336,7 +336,7 @@ export const LoteMineralPage = () => {
               </div>
 
               <div className="mt-4 pt-3 border-t border-zinc-800/40 flex flex-col gap-2 px-1">
-                <div className="flex items-center justify-between text-zinc-500">
+                <div className="flex items-center justify-between text-zinc-400">
                   <div className="flex items-center gap-1.5">
                     <CalendarDaysIcon
                       className="size-3.5 group-hover:text-indigo-400 transition-colors"
@@ -349,7 +349,7 @@ export const LoteMineralPage = () => {
                   </div>
                 </div>
                 <div className="flex items-center justify-between gap-1.5 ">
-                  <span className="text-[10px] font-semibold text-zinc-400">
+                  <span className="text-[11px] font-semibold text-zinc-400">
                     Registrado por:{" "}
                     <span className="text-indigo-200 ml-0.5">
                       {lote.empleado_registro}
@@ -429,8 +429,7 @@ export const LoteMineralPage = () => {
                   ¿Finalizar este lote?
                 </Text>
                 <Text size="xs" c="dimmed" className="leading-relaxed">
-                  Esta acción marcará el lote como finalizado. Podrás verlo en
-                  el historial.
+                  Esta acción marcará el final de la producción de este lote.
                 </Text>
               </div>
             </div>

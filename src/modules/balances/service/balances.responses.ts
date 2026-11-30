@@ -6,6 +6,49 @@ import type {
 } from "../../../shared/enums/balances/balances";
 
 /**
+ * Una operacion (zarandeo o blending) dentro de una operacion agrupada.
+ *
+ * La operacion agrupada reune N operaciones porque se hacen compartiendo la
+ * misma maquinaria o el mismo personal: por eso los gastos se registran una
+ * sola vez contra el grupo.
+ */
+export interface RES_MiembroOperacionAgrupada {
+  /** Tipo de operacion: zarandeo o blending. */
+  tipo: "zarandeo" | "blending";
+  /** Correlativo del blending (ej. "LT-1"). Null en los zarandeos. */
+  correlativo: string | null;
+  /** Fecha de la operacion (YYYY-MM-DD). */
+  fecha: string;
+  /** Nombre del almacen donde se realizo. */
+  almacen: string | null;
+  /** Toneladas involucradas (zarandeadas o stock del blending). */
+  cantidad: number | null;
+  /** Tipo de carbono. */
+  tipo_carbon: string | null;
+}
+
+/**
+ * La operacion agrupada a la que pertenece un gasto de produccion de carbon.
+ */
+export interface RES_OperacionAgrupada {
+  /**
+   * Clave interna de la agrupacion.
+   * NO se muestra al usuario: solo sirve para agrupar y contar.
+   */
+  id: number;
+  /** Tipo de operaciones que agrupa. */
+  tipo: "zarandeo" | "blending";
+  /** Cantidad de operaciones agrupadas. */
+  miembros: number;
+  /** Fecha de la primera operacion del grupo. */
+  fecha_inicio: string | null;
+  /** Fecha de la ultima operacion del grupo. */
+  fecha_fin: string | null;
+  /** Cada operacion del grupo, en orden de fecha. */
+  operaciones: RES_MiembroOperacionAgrupada[];
+}
+
+/**
  * Un movimiento economico del balance.
  *
  * Es la misma forma para el periodo actual y para el de comparacion: lo
@@ -22,7 +65,12 @@ export interface RES_MovimientoBalance {
   fecha: string;
   /** Texto principal del movimiento. */
   descripcion: string;
-  /** Codigo del registro que lo origina (correlativo, comprobante, etc). */
+  /**
+   * Codigo del registro que lo origina (correlativo, comprobante, etc).
+   *
+   * No se muestra en la tarjeta: es informacion de tramite, no de dinero.
+   * Se conserva para que el usuario pueda buscar por el codigo.
+   */
   referencia: string | null;
   /** Contexto adicional (producto, activo, molino, transportista, etc). */
   detalle: string | null;
@@ -37,6 +85,13 @@ export interface RES_MovimientoBalance {
   /** Tipo de cambio que aplica el propio comprobante. */
   tipo_cambio: number;
   periodo: BalancePeriodo;
+  /**
+   * Operacion agrupada del gasto de produccion de carbon.
+   *
+   * Viene solo en los gastos de produccion: permite mostrar que un gasto
+   * pertenece a una operacion que reune N zarandeos o N blendings.
+   */
+  operacion_agrupada?: RES_OperacionAgrupada | null;
 }
 
 /**

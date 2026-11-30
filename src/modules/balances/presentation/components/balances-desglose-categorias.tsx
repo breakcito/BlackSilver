@@ -201,7 +201,7 @@ const Grilla = ({
  */
 export const BalancesDesgloseCategorias = ({ grupos }: Props) => {
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
+    <div className="grid grid-cols-1 2xl:grid-cols-2 gap-3">
       {grupos.map((grupo) => (
         <div key={grupo.moneda} className="min-w-0">
           <div className="flex items-center gap-2 px-1 pb-2">

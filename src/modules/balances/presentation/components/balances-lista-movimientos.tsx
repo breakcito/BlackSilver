@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { Badge, Group, Pagination, Text } from "@mantine/core";
+import { Badge, Group, HoverCard, Pagination, Stack, Text } from "@mantine/core";
 
 import { BalanceTipo } from "../../../../shared/enums/balances/balances";
 import { formatearMonto } from "../balances-calculos";
-import type { RES_MovimientoBalance } from "../../service/balances.responses";
+import type {
+  RES_MovimientoBalance,
+  RES_OperacionAgrupada,
+} from "../../service/balances.responses";
 
 interface Props {
   movimientos: RES_MovimientoBalance[];
@@ -16,11 +19,115 @@ interface Props {
 const POR_PAGINA = 15;
 
 /**
+ * Fecha corta de una operacion: "26 nov 2026".
+ */
+const fechaOperacion = (fecha: string): string => {
+  const d = new Date(fecha);
+  if (Number.isNaN(d.getTime())) return fecha;
+
+  const meses = [
+    "ene",
+    "feb",
+    "mar",
+    "abr",
+    "may",
+    "jun",
+    "jul",
+    "ago",
+    "sep",
+    "oct",
+    "nov",
+    "dic",
+  ];
+
+  return `${String(d.getDate()).padStart(2, "0")} ${meses[d.getMonth()]} ${d.getFullYear()}`;
+};
+
+/**
+ * Desglose de la operacion agrupada del gasto, al pasar el mouse.
+ *
+ * El gasto de produccion de carbon cuelga de una operacion que reune N
+ * zarandeos o N blendings. El popover se abre al pasar el mouse por la
+ * TARJETA entera y su flecha senala de que gasto viene.
+ */
+const DesgloseOperacion = ({
+  operacion,
+  children,
+}: {
+  operacion: RES_OperacionAgrupada;
+  children: React.ReactNode;
+}) => {
+  return (
+    <HoverCard
+      width={360}
+      shadow="lg"
+      openDelay={120}
+      closeDelay={80}
+      withinPortal
+      withArrow
+      arrowSize={10}
+      styles={{
+        // La flecha sale del desplegable con su mismo fondo, asi que sin
+        // fijarle el borde queda del color del fondo y no se ve: se le da
+        // un borde mas claro para que senale de que gasto viene.
+        arrow: {
+          backgroundColor: "#18181b",
+          borderColor: "#52525b",
+        },
+      }}
+    >
+      <HoverCard.Target>{children}</HoverCard.Target>
+
+      <HoverCard.Dropdown className="bg-zinc-900 border-zinc-800 p-2.5">
+        <Stack gap={4}>
+          {operacion.operaciones.map((o, i) => (
+            <div
+              key={`${o.tipo}-${o.correlativo ?? o.fecha}-${i}`}
+              className={
+                i > 0 ? "border-t border-zinc-800 pt-2 mt-1" : undefined
+              }
+            >
+              <div className="flex items-baseline justify-between gap-3">
+                <Text size="xs" fw={700} className="text-zinc-100">
+                  {o.correlativo ??
+                    (o.tipo === "blending" ? "Blending" : "Zarandeo")}
+                </Text>
+                {o.cantidad !== null && (
+                  <Text
+                    size="xs"
+                    className="text-zinc-300 tabular-nums shrink-0"
+                  >
+                    {o.cantidad.toFixed(2)} TN
+                  </Text>
+                )}
+              </div>
+              <Text size="xs" className="text-zinc-300">
+                {[fechaOperacion(o.fecha), o.tipo_carbon]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </Text>
+            </div>
+          ))}
+        </Stack>
+      </HoverCard.Dropdown>
+    </HoverCard>
+  );
+};
+
+/**
  * Ficha de un movimiento.
  *
  * En una tabla los movimientos quedan dispersos en una fila muy ancha y hay
  * que seguir la linea con la vista. Como ficha, la informacion esta junta:
- * fecha, monto, categoria, descripcion y referencia se leen de un vistazo.
+ * fecha, monto, categoria, descripcion y detalle.
+ *
+ * No se muestra el codigo del documento que origina el movimiento (la
+ * "referencia"): es informacion de tramite, no de dinero, y el balance es
+ * un resumen economico. El codigo sigue en la respuesta del API y se puede
+ * buscar, pero no ocupa lugar en la tarjeta.
+ *
+ * Los gastos que pertenecen a una operacion agrupada explican su origen en
+ * el popover al pasar el mouse por la tarjeta.
  */
 const Ficha = ({
   movimiento,
@@ -30,13 +137,25 @@ const Ficha = ({
   etiquetaCategoria: string;
 }) => {
   const esIngreso = movimiento.tipo === BalanceTipo.Ingreso;
+  const operacion = movimiento.operacion_agrupada ?? null;
+  const tieneOperacion = Boolean(operacion && operacion.operaciones.length > 0);
 
-  return (
-    <div className="group rounded-xl border border-zinc-800 bg-zinc-900/50 p-3 transition-colors hover:border-zinc-700 hover:bg-zinc-900/80">
-      {/* Fecha y monto */}
+  const tarjeta = (
+    <div
+      className={`rounded-xl border bg-zinc-900/50 p-3 transition-colors ${
+        tieneOperacion
+          ? "border-zinc-800 hover:border-teal-700/60 hover:bg-zinc-900/80"
+          : "border-zinc-800 hover:border-zinc-700 hover:bg-zinc-900/80"
+      }`}
+    >
+      {/* Encabezado: fecha, categoria y monto */}
       <div className="flex items-baseline justify-between gap-2">
-        <Group gap={"xs"}>
-          <Text size="xs" fw={600} className="text-zinc-200 tabular-nums">
+        <Group gap={"xs"} className="min-w-0">
+          <Text
+            size="xs"
+            fw={600}
+            className="text-zinc-200 tabular-nums shrink-0"
+          >
             {dayjsCorto(movimiento.fecha)}
           </Text>
           <Badge
@@ -44,22 +163,15 @@ const Ficha = ({
             radius="sm"
             variant="light"
             color={movimiento.ambito === "MINERAL" ? "indigo" : "cyan"}
-            className="shrink-0"
+            title={etiquetaCategoria}
           >
             {etiquetaCategoria}
           </Badge>
-          {/* Categoria y referencia */}
-          {movimiento.referencia && (
-            <Text size="xs" className="text-zinc-200 truncate" fw={700}>
-              <span className="text-zinc-400 font-medium">Ref. :</span>{" "}
-              {movimiento.referencia}
-            </Text>
-          )}
         </Group>
         <Text
           size="sm"
           fw={800}
-          className={`tabular-nums leading-none ${
+          className={`whitespace-nowrap shrink-0 tabular-nums leading-none ${
             esIngreso ? "text-teal-400" : "text-red-400"
           }`}
         >
@@ -69,7 +181,7 @@ const Ficha = ({
       </div>
 
       {/* Descripcion y detalle */}
-      <Text size="xs" fw={600} className="mt-2 text-zinc-100 leading-snug">
+      <Text size="xs" fw={600} className="mt-1.5 text-zinc-100 leading-snug">
         {movimiento.descripcion || "—"}
       </Text>
       {movimiento.detalle && (
@@ -78,6 +190,14 @@ const Ficha = ({
         </Text>
       )}
     </div>
+  );
+
+  if (!tieneOperacion) {
+    return tarjeta;
+  }
+
+  return (
+    <DesgloseOperacion operacion={operacion!}>{tarjeta}</DesgloseOperacion>
   );
 };
 

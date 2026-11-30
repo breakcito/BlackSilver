@@ -468,8 +468,7 @@ export const ProduccionMineralPage = () => {
                   ¿Finalizar este lote?
                 </Text>
                 <Text size="xs" c="dimmed" className="leading-relaxed">
-                  Esta acción marcará el lote como finalizado. Podrás verlo en
-                  el historial.
+                  Esta acción marcará el final de la producción de este lote.
                 </Text>
               </div>
             </div>

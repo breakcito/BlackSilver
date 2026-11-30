@@ -141,7 +141,10 @@ export interface RES_GastoProduccionExport {
   id_grupo_gastos?: number | null;
   /** Zarandeo o blending. */
   origen: "zarandeo" | "blending";
-  /** Operaciones agrupadas: "Zarandeo #3, Zarandeo #4" o los correlativos. */
+  /**
+   * Operaciones agrupadas a las que pertenece el gasto: "3 zarandeos" o
+   * "2 blendings". Nunca un id del grupo.
+   */
   registro: string | null;
   /** Fecha y hora de la operacion agrupada. */
   fecha_inicio: string | null;
