@@ -26,7 +26,7 @@ export const DashboardGraficoVacio = ({
   subtexto,
 }: {
   texto: string;
-  subtexto?: string;
+  subtexto?: ReactNode;
 }) => (
   <div className="flex flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-zinc-800 px-4 py-10 text-center">
     <Text size="xs" className="text-zinc-400">
@@ -139,6 +139,21 @@ export interface IPropsTooltip {
   /** Muestra el porcentaje de cada valor sobre el total. */
   conPorcentaje?: boolean;
   /**
+   * El grafico es radial (una dona): se muestra el sector bajo el cursor.
+   *
+   * Se declara de forma explicita porque un grafico circular y uno
+   * cartesiano llegan al tooltip con forma distinta, y adivinarlo por los
+   * campos del payload es pedir un fallo silencioso.
+   */
+  radial?: boolean;
+  /**
+   * Total del grafico, cuando el payload solo trae el sector bajo el cursor.
+   *
+   * En una dona el payload trae un solo sector: sin el total, el
+   * porcentaje seria siempre 100%.
+   */
+  total?: number;
+  /**
    * Oculta las series que valen cero.
    *
    * Un grafico de barras apiladas por nivel lleva una serie por nivel, y
@@ -170,12 +185,14 @@ export const DashboardTooltip = ({
   formatear,
   conPorcentaje = false,
   ocultarCeros = false,
+  radial = false,
+  total: totalExterno,
   titulo,
   detalle,
 }: IPropsTooltip) => {
   if (!payload || payload.length === 0) return null;
 
-  const esRadial = payload[0]?.dataKey === undefined;
+  const esRadial = radial || payload[0]?.dataKey === undefined;
 
   /* Tramos de un grafico circular: se muestra el hovered y el total */
   if (esRadial) {
@@ -188,12 +205,14 @@ export const DashboardTooltip = ({
 
     const nombre = celda.name ?? String(hovered?.name ?? "");
     const valor = Number(celda.value ?? hovered?.value ?? 0);
-    const total = payload.reduce(
-      (suma, entrada) =>
-        suma +
-        Number((entrada.payload as { value?: number })?.value ?? entrada.value ?? 0),
-      0,
-    );
+    const total =
+      totalExterno ??
+      payload.reduce(
+        (suma, entrada) =>
+          suma +
+          Number((entrada.payload as { value?: number })?.value ?? entrada.value ?? 0),
+        0,
+      );
 
     return (
       <div className="max-w-[340px] rounded-xl border border-zinc-700 bg-zinc-950/95 px-3 py-2 shadow-xl backdrop-blur-sm">
@@ -241,28 +260,39 @@ export const DashboardTooltip = ({
       </Text>
 
       <div className="mt-1 space-y-0.5">
-        {visibles.map((entrada, indice) => (
-          <div
-            key={`${entrada.dataKey ?? entrada.name ?? indice}`}
-            className="flex items-center gap-2"
-          >
-            <span
-              className="h-2 w-2 shrink-0 rounded-full"
-              style={{ backgroundColor: entrada.color }}
-            />
-            <span className="text-[10px] text-zinc-400">{entrada.name}</span>
-            <span className="text-xs font-bold tabular-nums text-white">
-              {formatear
-                ? formatear(Number(entrada.value ?? 0))
-                : Number(entrada.value ?? 0).toLocaleString("es-PE")}
-            </span>
-            {conPorcentaje && total > 0 && (
-              <span className="text-[10px] text-zinc-500">
-                {((Number(entrada.value ?? 0) / total) * 100).toFixed(0)}%
+        {visibles.map((entrada, indice) => {
+          /**
+           * El color del punto es el de la BARRA, no el de la serie: cuando
+           * cada fila trae su propio color, el punto tiene que picked el
+           * mismo para que el tooltip no contradiga al grafico.
+           */
+          const colorBarra =
+            (entrada.payload as { color?: string } | undefined)?.color ??
+            entrada.color;
+
+          return (
+            <div
+              key={`${entrada.dataKey ?? entrada.name ?? indice}`}
+              className="flex items-center gap-2"
+            >
+              <span
+                className="h-2 w-2 shrink-0 rounded-full"
+                style={{ backgroundColor: colorBarra }}
+              />
+              <span className="text-[10px] text-zinc-400">{entrada.name}</span>
+              <span className="text-xs font-bold tabular-nums text-white">
+                {formatear
+                  ? formatear(Number(entrada.value ?? 0))
+                  : Number(entrada.value ?? 0).toLocaleString("es-PE")}
               </span>
-            )}
-          </div>
-        ))}
+              {conPorcentaje && total > 0 && (
+                <span className="text-[10px] text-zinc-500">
+                  {((Number(entrada.value ?? 0) / total) * 100).toFixed(0)}%
+                </span>
+              )}
+            </div>
+          );
+        })}
       </div>
 
       {detalle && payload[0]?.payload && (

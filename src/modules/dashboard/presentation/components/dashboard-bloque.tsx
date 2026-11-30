@@ -44,7 +44,7 @@ export const DashboardBloque = ({
   children,
 }: Props) => (
   <section
-    className={`flex flex-col overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40 backdrop-blur-sm transition-colors hover:border-zinc-700/70 ${className ?? ""}`}
+    className={`flex h-full flex-col overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40 backdrop-blur-sm transition-colors hover:border-zinc-700/70 ${className ?? ""}`}
   >
     <header className="flex flex-wrap items-start justify-between gap-2 border-b border-zinc-800/80 px-3 py-2">
       <div className="min-w-0">
@@ -73,7 +73,7 @@ export const DashboardBloque = ({
     </header>
 
     <div
-      className={`flex-1 px-3 py-2.5 transition-opacity ${loading ? "opacity-40" : ""}`}
+      className={`flex min-h-0 flex-1 flex-col px-3 py-2.5 transition-opacity ${loading ? "opacity-40" : ""}`}
     >
       {children}
     </div>

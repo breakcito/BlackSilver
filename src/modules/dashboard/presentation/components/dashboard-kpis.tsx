@@ -239,7 +239,7 @@ export const DashboardKpis = ({ datos, loading = false }: Props) => {
 
       {/* Alertas de mantenimiento */}
       <Ficha
-        tono={mantenimiento.vencidos > 0 ? TONOS.red : TONOS.cyan}
+        tono={TONOS.violet}
         icono={<IconTool className="h-3.5 w-3.5" />}
         titulo="Mantenimiento"
         valor={String(mantenimiento.vencidos + mantenimiento.criticos)}

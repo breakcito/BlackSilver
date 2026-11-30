@@ -24,7 +24,7 @@ const PRESETS: { value: TPresetPeriodo; label: string }[] = [
   { value: "mes", label: "Este mes" },
   { value: "mes-anterior", label: "Mes anterior" },
   { value: "trimestre", label: "Ultimos 3 meses" },
-  { value: "anio", label: "Este ano" },
+  { value: "anio", label: "Este año" },
   { value: "personalizado", label: "Personalizado" },
 ];
 

@@ -61,66 +61,47 @@ export const ETAPAS_EMBUDO = [
 ];
 
 /**
- * Cuenta los items por etapa y por tipo de documento.
+ * Cuenta los items pendientes por tipo de documento, con sus etapas.
  *
- * El conteo es de ITEMS (lo que realmente traba el flujo), no de cabeceras.
- * La separacion por tipo importa: un almacen puede tener solo requerimientos
- * o solo solicitudes, y la columna vacia ya dice que no hay de ese tipo.
+ * El bloque de pendientes mira DOS cosas: si lo pendiente viene de
+ * requerimientos o de solicitudes de reabastecimiento. Ese corte es el que
+ * va al grafico; las etapas quedan para el tooltip, que es donde se
+ * responde DONDE se traba el flujo.
  *
- * TODAS las etapas del embudo se devuelven, aunque no tengan items: un
- * grafico con una sola barra no dice nada. Con la cadena completa a la vista
- * se ve DONDE se traba el flujo, que es lo que el bloque tiene que responder.
+ * Las etapas se ordenan por el avance real del proceso, y las que no
+ * pertenecen al embudo quedan al final para no esconderlas.
  */
-export const conteoPorEtapaYTipo = (
+export const pendientesPorTipo = (
   etapas: { tipo: string; etapa: string; cantidad: number }[],
 ): {
-  etapa: string;
-  Requerimientos: number;
-  Solicitudes: number;
-  total: number;
-  extras: boolean;
+  tipo: string;
+  cantidad: number;
+  etapas: { etapa: string; cantidad: number }[];
 }[] => {
-  const porEtapa = new Map<
-    string,
-    { Requerimientos: number; Solicitudes: number }
-  >();
+  const porTipo = new Map<string, Map<string, number>>();
 
   etapas.forEach(({ tipo, etapa, cantidad }) => {
-    const actual = porEtapa.get(etapa) ?? {
-      Requerimientos: 0,
-      Solicitudes: 0,
-    };
+    const delTipo = porTipo.get(tipo) ?? new Map<string, number>();
 
-    if (tipo === "REQUERIMIENTO") actual.Requerimientos += cantidad;
-    else actual.Solicitudes += cantidad;
-
-    porEtapa.set(etapa, actual);
+    delTipo.set(etapa, (delTipo.get(etapa) ?? 0) + cantidad);
+    porTipo.set(tipo, delTipo);
   });
 
-  const conocidas = ETAPAS_EMBUDO.map((etapa) => {
-    const valores = porEtapa.get(etapa) ?? {
-      Requerimientos: 0,
-      Solicitudes: 0,
-    };
+  const posicion = (etapa: string) => {
+    const indice = ETAPAS_EMBUDO.indexOf(etapa);
+    return indice === -1 ? ETAPAS_EMBUDO.length : indice;
+  };
 
-    return {
-      etapa,
-      ...valores,
-      total: valores.Requerimientos + valores.Solicitudes,
-      extras: false,
-    };
-  });
-
-  const extras = Array.from(porEtapa.entries())
-    .filter(([etapa]) => !ETAPAS_EMBUDO.includes(etapa))
-    .map(([etapa, valores]) => ({
-      etapa,
-      ...valores,
-      total: valores.Requerimientos + valores.Solicitudes,
-      extras: true,
-    }));
-
-  return [...conocidas, ...extras];
+  return Array.from(porTipo.entries()).map(([tipo, porEtapa]) => ({
+    tipo,
+    cantidad: Array.from(porEtapa.values()).reduce(
+      (suma, valor) => suma + valor,
+      0,
+    ),
+    etapas: Array.from(porEtapa.entries())
+      .map(([etapa, cantidad]) => ({ etapa, cantidad }))
+      .sort((a, b) => posicion(a.etapa) - posicion(b.etapa)),
+  }));
 };
 
 /**

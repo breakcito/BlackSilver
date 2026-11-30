@@ -38,7 +38,7 @@ export const BloqueStock = ({ stock }: Props) => {
   const datos = useMemo(
     () =>
       stockPorAlmacen(resumen).map((almacen) => ({
-        almacen: recortar(almacen.almacen, 18),
+        almacen: recortar(almacen.almacen, 14),
         Criticos: almacen.criticos,
         "Sin stock": almacen.sin_stock,
         id_almacen: almacen.id_almacen,
@@ -60,7 +60,7 @@ export const BloqueStock = ({ stock }: Props) => {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="flex h-full flex-col gap-2">
       <LeyendaTotales
         items={[
           {
@@ -76,52 +76,55 @@ export const BloqueStock = ({ stock }: Props) => {
         ]}
       />
 
-      <BarChart
-        h={Math.max(130, datos.length * 34)}
-        data={datos}
-        dataKey="almacen"
-        orientation="vertical"
-        type="stacked"
-        series={[
-          { name: "Criticos", color: "yellow" },
-          { name: "Sin stock", color: "red" },
-        ]}
-        gridAxis="x"
-        tickLine="none"
-        xAxisProps={EJE_CONTEO}
-        yAxisProps={{ width: 110 }}
-        valueFormatter={(valor) => `${valor}`}
-        tooltipProps={{
-          content: (
-            <DashboardTooltip
-              conPorcentaje
-              detalle={(fila) => {
-                const idAlmacen = (fila.id_almacen ?? null) as number | null;
+      <div className="min-h-[130px] flex-1">
+        <BarChart
+          h="100%"
+        mih={130}
+          data={datos}
+          dataKey="almacen"
+          orientation="vertical"
+          type="stacked"
+          series={[
+            { name: "Criticos", color: "yellow" },
+            { name: "Sin stock", color: "red" },
+          ]}
+          gridAxis="x"
+          tickLine="none"
+          xAxisProps={EJE_CONTEO}
+          yAxisProps={{ width: 110 }}
+          valueFormatter={(valor) => `${valor}`}
+          tooltipProps={{
+            content: (
+              <DashboardTooltip
+                conPorcentaje
+                detalle={(fila) => {
+                  const idAlmacen = (fila.id_almacen ?? null) as number | null;
 
-                const productos = stock.items.filter(
-                  (item) => item.id_almacen === idAlmacen,
-                );
+                  const productos = stock.items.filter(
+                    (item) => item.id_almacen === idAlmacen,
+                  );
 
-                return (
-                  <TooltipLista
-                    titulo="Que falta reponer"
-                    items={productos.map((item) => ({
-                      titulo: item.producto,
-                      meta: `${item.categoria ?? "Sin categoria"}${item.unidad ? ` · ${item.unidad}` : ""}`,
-                      valor: `Faltan ${formatearCantidad(item.faltante_base)}${item.unidad ? ` ${item.unidad}` : ""}`,
-                      tono: tonoStock(item.estado).chip,
-                    }))}
-                  />
-                );
-              }}
-            />
-          ),
-        }}
-        barProps={{
-          radius: [0, 4, 4, 0],
-          maxBarSize: 22,
-        }}
-      />
+                  return (
+                    <TooltipLista
+                      titulo="Que falta reponer"
+                      items={productos.map((item) => ({
+                        titulo: item.producto,
+                        meta: `${item.categoria ?? "Sin categoria"}${item.unidad ? ` · ${item.unidad}` : ""}`,
+                        valor: `Faltan ${formatearCantidad(item.faltante_base)}${item.unidad ? ` ${item.unidad}` : ""}`,
+                        tono: tonoStock(item.estado).chip,
+                      }))}
+                    />
+                  );
+                }}
+              />
+            ),
+          }}
+          barProps={{
+            radius: [0, 4, 4, 0],
+            maxBarSize: 22,
+          }}
+        />
+      </div>
     </div>
   );
 };

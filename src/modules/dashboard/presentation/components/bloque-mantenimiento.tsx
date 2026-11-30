@@ -1,13 +1,11 @@
 import { useMemo } from "react";
-import { BarChart } from "@mantine/charts";
-import { Text } from "@mantine/core";
+import { Text, Tooltip } from "@mantine/core";
 
 import { formatearCantidad, recortar } from "../dashboard-calculos";
 import { tonoMantenimiento } from "../dashboard-paleta";
 import {
   DashboardGraficoError,
   DashboardGraficoVacio,
-  DashboardTooltip,
   LeyendaTotales,
 } from "./dashboard-grafico";
 import type { RES_MantenimientoAlertas } from "../../service/dashboard.responses";
@@ -16,7 +14,7 @@ interface Props {
   mantenimiento: RES_MantenimientoAlertas;
 }
 
-const LIMITE_MAQUINAS = 6;
+const LIMITE_MAQUINAS = 5;
 
 /**
  * Como se mide cada dimension de control.
@@ -35,53 +33,39 @@ const DIMENSION: Record<string, { etiqueta: string; unidad: string }> = {
 /**
  * Alertas de mantenimiento de la maquinaria.
  *
- * Una barra por maquina: el nombre de la maquina que necesita intervencion
- * esta SIEMPRE a la vista (es la etiqueta del eje), no escondido en un
- * tooltip. La barra dice cuanto recorrido lleva consumido del proximo
- * servicio: la mas larga es la mas urgente.
+ * NO es un grafico: es una lista con semaforo. La pregunta del bloque es
+ * "que maquina saco de la mina hoy", y la respuesta no es un porcentaje
+ * consumido sino un nombre y una cantidad ("le faltan 12 h"). Un grafico de
+ * barras obligaria al lector a traducir el eje; una fila lo dice directo.
  *
- * El COLOR de la barra es el nivel (vencido, critico, proximo): asi se ve
- * de un vistazo que maquina hay que sacar de la mina hoy, sin pasar el
- * cursor. La leyenda al lado dice cuantas hay de cada nivel.
+ * Ademas rompe la repeticion: el resto de bloques son graficos, y este es
+ * el unico que se lee como una lista.
  *
- * El tooltip da el detalle: que dimension se esta midiendo, cuanto le
- * falta y cuando fue el servicio.
+ * El color de la franja es el nivel (vencido, critico, proximo) y la cifra
+ * de la derecha es lo que falta para el proximo servicio.
  */
 export const BloqueMantenimiento = ({ mantenimiento }: Props) => {
   const resumen = mantenimiento.resumen;
 
   /**
-   * Una serie por nivel, en grafico apilado.
-   *
-   * Cada maquina tiene valor solo en la serie de su nivel, asi que la barra
-   * se dibuja entera en el color de ese nivel. Es la unica forma de que el
-   * color del grafico y el de la leyenda sean el mismo.
+   * Lo mas urgente primero: el vencido va de cabeza y el proximo al
+   * final, asi la lista se lee de arriba hacia abajo.
    */
-  const datos = useMemo(
-    () =>
-      [...mantenimiento.items]
-        .sort((a, b) => b.porcentaje_restante - a.porcentaje_restante)
-        .slice(0, LIMITE_MAQUINAS)
-        .map((activo) => {
-          const consumido = Math.max(
-            0,
-            Math.min(100, Math.round(100 - activo.porcentaje_restante)),
-          );
+  const maquinas = useMemo(() => {
+    const prioridad = { Vencido: 0, "Crítico": 1, "Próximo": 2 } as Record<
+      string,
+      number
+    >;
 
-          return {
-            etiqueta: recortar(activo.correlativo ?? activo.producto, 16),
-            Vencido: activo.nivel === "Vencido" ? consumido : 0,
-            "Crítico": activo.nivel === "Crítico" ? consumido : 0,
-            "Próximo": activo.nivel === "Próximo" ? consumido : 0,
-            id_activo_fijo: activo.id_activo_fijo,
-            producto: activo.producto,
-            nivel: activo.nivel,
-            ubicacion: activo.mina ?? activo.almacen ?? "Sin ubicacion",
-            dimension: activo.dimension,
-          };
-        }),
-    [mantenimiento.items],
-  );
+    return [...mantenimiento.items].sort((a, b) => {
+      const diferencia =
+        (prioridad[a.nivel] ?? 3) - (prioridad[b.nivel] ?? 3);
+
+      if (diferencia !== 0) return diferencia;
+
+      return a.porcentaje_restante - b.porcentaje_restante;
+    });
+  }, [mantenimiento.items]);
 
   if (mantenimiento.error) {
     return <DashboardGraficoError mensaje={mantenimiento.error} />;
@@ -91,101 +75,131 @@ export const BloqueMantenimiento = ({ mantenimiento }: Props) => {
     return (
       <DashboardGraficoVacio
         texto="Ninguna maquina cerca de su proximo mantenimiento"
-        subtexto={`Se evaluaron ${resumen.evaluados} activos y ninguno necesita intervencion`}
+        subtexto={
+          <span className="text-violet-300/70">
+            Se evaluaron {resumen.evaluados} activos y ninguno necesita
+            intervencion
+          </span>
+        }
       />
     );
   }
 
+  const visibles = maquinas.slice(0, LIMITE_MAQUINAS);
+  const ocultas = maquinas.length - visibles.length;
+
   return (
-    <div className="space-y-2">
+    <div className="flex h-full flex-col gap-1.5">
       <LeyendaTotales
         items={[
-          { color: "red", texto: "Vencidos", valor: String(resumen.vencidos) },
-          { color: "yellow", texto: "Criticos", valor: String(resumen.criticos) },
-          { color: "cyan", texto: "Proximos", valor: String(resumen.proximos) },
+          {
+            color: tonoMantenimiento("Vencido").chip,
+            texto: "Vencidos",
+            valor: String(resumen.vencidos),
+          },
+          {
+            color: tonoMantenimiento("Crítico").chip,
+            texto: "Criticos",
+            valor: String(resumen.criticos),
+          },
+          {
+            color: tonoMantenimiento("Próximo").chip,
+            texto: "Proximos",
+            valor: String(resumen.proximos),
+          },
         ]}
       />
 
-      <BarChart
-        h={Math.max(140, datos.length * 30)}
-        data={datos}
-        dataKey="etiqueta"
-        orientation="vertical"
-        type="stacked"
-        series={[
-          { name: "Vencido", color: "red" },
-          { name: "Crítico", color: "yellow" },
-          { name: "Próximo", color: "cyan" },
-        ]}
-        gridAxis="x"
-        tickLine="none"
-        xAxisProps={{ allowDecimals: false, domain: [0, 100] }}
-        yAxisProps={{ width: 96 }}
-        valueFormatter={(valor) => `${valor}%`}
-        tooltipProps={{
-          content: (
-            <DashboardTooltip
-              ocultarCeros
-              formatear={(valor) => `${valor}% consumido`}
-              detalle={(fila) => {
-                const item = fila as {
-                  id_activo_fijo?: number;
-                  producto?: string;
-                  nivel?: string;
-                  ubicacion?: string;
-                  dimension?: string;
-                };
+      <div className="min-h-0 flex-1 divide-y divide-zinc-800/60 overflow-y-auto">
+        {visibles.map((activo) => {
+          const principal =
+            activo.dimensiones.find((d) => d.dimension === activo.dimension) ??
+            activo.dimensiones[0];
 
-                const maquina = mantenimiento.items.find(
-                  (activo) => activo.id_activo_fijo === item.id_activo_fijo,
-                );
+          const info = principal
+            ? (DIMENSION[principal.dimension] ?? {
+                etiqueta: principal.dimension,
+                unidad: principal.dimension,
+              })
+            : null;
 
-                const principal = maquina
-                  ? (maquina.dimensiones.find(
-                      (d) => d.dimension === maquina.dimension,
-                    ) ?? maquina.dimensiones[0])
-                  : undefined;
+          const tono = tonoMantenimiento(activo.nivel);
 
-                const info = principal
-                  ? (DIMENSION[principal.dimension] ?? {
-                      etiqueta: principal.dimension,
-                      unidad: principal.dimension,
-                    })
-                  : null;
+          const titulo = activo.correlativo ?? activo.producto;
+          const descripcion = [
+            activo.correlativo ? recortar(activo.producto, 20) : null,
+            info?.etiqueta ?? activo.dimension,
+          ]
+            .filter(Boolean)
+            .join(" · ");
 
-                return (
-                  <div className="space-y-1">
-                    <Text size="10px" className="text-zinc-200">
-                      {item.producto}
+          const cifra =
+            principal && info
+              ? principal.restantes < 0
+                ? `Vencio hace ${formatearCantidad(Math.abs(principal.restantes))} ${info.unidad}`
+                : `Faltan ${formatearCantidad(principal.restantes)} ${info.unidad}`
+              : `${Math.round(activo.porcentaje_restante)}%`;
+
+          return (
+            <Tooltip
+              key={activo.id_activo_fijo}
+              withArrow
+              position="left"
+              color="dark"
+              label={
+                <div className="space-y-0.5">
+                  <Text size="10px" fw={700} className="text-white">
+                    {activo.producto}
+                  </Text>
+                  <Text size="10px" className="text-zinc-300">
+                    {info?.etiqueta ?? activo.dimension} ·{" "}
+                    {activo.mina ?? activo.almacen ?? "Sin ubicacion"}
+                  </Text>
+                  {principal && info && (
+                    <Text size="10px" className="text-zinc-400">
+                      Uso {formatearCantidad(principal.total)} · servicio{" "}
+                      {formatearCantidad(principal.servicio)}
                     </Text>
-                    <Text size="10px" className="text-zinc-500">
-                      {info?.etiqueta ?? item.dimension} · {item.ubicacion}
-                    </Text>
-                    {principal && info && (
-                      <Text
-                        size="10px"
-                        fw={700}
-                        className={tonoMantenimiento(item.nivel ?? "").texto}
-                      >
-                        {principal.restantes < 0
-                          ? `Vencio hace ${formatearCantidad(Math.abs(principal.restantes))} ${info.unidad}`
-                          : `Faltan ${formatearCantidad(principal.restantes)} ${info.unidad}`}
-                      </Text>
-                    )}
-                    {principal && info && (
-                      <Text size="10px" className="text-zinc-500">
-                        Uso {formatearCantidad(principal.total)} · servicio{" "}
-                        {formatearCantidad(principal.servicio)}
-                      </Text>
-                    )}
-                  </div>
-                );
-              }}
-            />
-          ),
-        }}
-        barProps={{ radius: [0, 4, 4, 0], maxBarSize: 16 }}
-      />
+                  )}
+                </div>
+              }
+            >
+              <div className="flex items-center gap-2 py-1">
+                <span
+                  className={`h-7 w-[3px] shrink-0 rounded-full ${tono.barra}`}
+                />
+
+                <div className="min-w-0 flex-1">
+                  <Text
+                    size="10px"
+                    fw={700}
+                    className="truncate text-zinc-100"
+                  >
+                    {titulo}
+                  </Text>
+                  <Text size="9px" className="truncate text-zinc-500">
+                    {descripcion}
+                  </Text>
+                </div>
+
+                <Text
+                  size="10px"
+                  fw={700}
+                  className={`shrink-0 whitespace-nowrap tabular-nums ${tono.texto}`}
+                >
+                  {cifra}
+                </Text>
+              </div>
+            </Tooltip>
+          );
+        })}
+      </div>
+
+      {ocultas > 0 && (
+        <Text size="9px" className="text-zinc-500">
+          y {ocultas} maquina{ocultas === 1 ? "" : "s"} mas
+        </Text>
+      )}
     </div>
   );
 };

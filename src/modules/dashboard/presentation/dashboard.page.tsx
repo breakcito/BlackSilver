@@ -1,7 +1,6 @@
-﻿import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Badge, Button, SegmentedControl, Select, Text } from "@mantine/core";
 import { IconLink } from "@tabler/icons-react";
-import dayjs from "dayjs";
 
 import { useTitlePage } from "../../../hooks/useTitlePage";
 import {
@@ -11,7 +10,9 @@ import {
 } from "../hooks/useDashboard";
 import { useDashboardSerie } from "../hooks/useDashboardSerie";
 import { CLASES_INPUT } from "./dashboard-estilos";
+import { TONOS, leyendaPendientes } from "./dashboard-paleta";
 import { DashboardBloque } from "./components/dashboard-bloque";
+import { LeyendaTotales } from "./components/dashboard-grafico";
 import { DashboardKpis } from "./components/dashboard-kpis";
 import { DashboardPeriodo } from "./components/dashboard-periodo";
 import { DashboardToolbar } from "./components/dashboard-toolbar";
@@ -67,6 +68,9 @@ export const DashboardPage = () => {
   const [vista, setVista] = useState<TVista>("flujo");
   const [monedaTendencia, setMonedaTendencia] = useState("Soles");
 
+  /* Moneda de la cartera por cobrar */
+  const [monedaCobros, setMonedaCobros] = useState("Soles");
+
   if (!datos) {
     return (
       <div className="flex h-64 items-center justify-center">
@@ -83,9 +87,11 @@ export const DashboardPage = () => {
    * Cabecera de un bloque de flujo: su periodo propio.
    *
    * Cuando el bloque se aparta del rango general se avisa y se ofrece
-   * volver: un filtro nunca queda escondido.
+   * volver: un filtro nunca queda escondido. `extra` cuelga al lado de los
+   * selectores de periodo, para que los filtros que acotan la misma
+   * lectura se vean juntos.
    */
-  const accionesFlujo = (indicador: TIndicadorFlujo) => {
+  const accionesFlujo = (indicador: TIndicadorFlujo, extra?: ReactNode) => {
     const esPropio = indicadoresConPeriodoPropio.includes(indicador);
     const rango = periodos[indicador];
 
@@ -121,6 +127,8 @@ export const DashboardPage = () => {
           parcial={!esRangoDeMes(rango)}
           onCambio={(nuevo) => apartarPeriodo(indicador, nuevo)}
         />
+
+        {extra}
       </div>
     );
   };
@@ -140,14 +148,14 @@ export const DashboardPage = () => {
         value={vista}
         onChange={(valor) => setVista(valor as TVista)}
         data={[
-          { value: "flujo", label: "Ingresos y egresos" },
+          { value: "flujo", label: "Ingresos / Egresos" },
           { value: "resultado", label: "Resultado" },
         ]}
       />
 
       <Select
         aria-label="Moneda de la tendencia"
-        data={["Soles", "Dólares"]}
+        data={["Soles", "D�lares"]}
         value={monedaTendencia}
         onChange={(valor) => valor && setMonedaTendencia(valor)}
         radius="lg"
@@ -181,28 +189,29 @@ export const DashboardPage = () => {
       {/* Cifras */}
       <DashboardKpis datos={datos} loading={loading} />
 
-      {/* Evolucion: a lo ancho, es la serie del tiempo */}
-      <DashboardBloque
-        titulo="Evolucion del balance"
-        descripcion={`${mesesTendencia} meses hasta el ${dayjs(rangoComun.fecha_fin).format("DD/MM/YYYY")}`}
-        acciones={controlesTendencia}
-        loading={cargandoSerie}
-      >
-        <BloqueTendencia
-          serie={serie}
-          loading={cargandoSerie}
-          error={errorSerie}
-          vista={vista}
-          moneda={monedaTendencia}
-        />
-      </DashboardBloque>
-
-      {/* Bloques de alerta: donde se traba la operacion */}
+      {/* Fila 1: la serie del tiempo y los dos bloque de almacen */}
       <div className="grid gap-3 xl:grid-cols-12">
-        <div className="xl:col-span-4">
+        <div className="h-full xl:col-span-5">
+          <DashboardBloque
+            titulo="Evolucion del balance"
+            descripcion={`${mesesTendencia} meses`}
+            acciones={controlesTendencia}
+            loading={cargandoSerie}
+          >
+            <BloqueTendencia
+              serie={serie}
+              loading={cargandoSerie}
+              error={errorSerie}
+              vista={vista}
+              moneda={monedaTendencia}
+            />
+          </DashboardBloque>
+        </div>
+
+        <div className="h-full xl:col-span-4">
           <DashboardBloque
             titulo="Stock critico por almacen"
-            descripcion="Productos por debajo de su stock minimo"
+            descripcion="Por debajo del stock minimo"
             contador={datos.stock_critico.resumen.total_items}
             loading={loading}
           >
@@ -210,7 +219,7 @@ export const DashboardPage = () => {
           </DashboardBloque>
         </div>
 
-        <div className="xl:col-span-4">
+        <div className="h-full xl:col-span-3">
           <DashboardBloque
             titulo="Alertas de mantenimiento"
             descripcion="Maquinas que necesitan intervencion"
@@ -218,42 +227,66 @@ export const DashboardPage = () => {
               datos.mantenimiento_alertas.resumen.vencidos +
               datos.mantenimiento_alertas.resumen.criticos
             }
+            tono={TONOS.violet}
             loading={loading}
           >
             <BloqueMantenimiento mantenimiento={datos.mantenimiento_alertas} />
           </DashboardBloque>
         </div>
+      </div>
 
-        <div className="xl:col-span-4">
+      {/* Fila 2: el embudo, la cartera y el abastecimiento */}
+      <div className="grid gap-3 xl:grid-cols-12">
+        <div className="h-full xl:col-span-3">
           <DashboardBloque
             titulo="Pendientes de atencion"
-            descripcion="Items esperando accion en la cadena logistica"
+            descripcion="Items que esperan accion"
             contador={datos.pendientes_atencion.resumen.total}
+            acciones={
+              <LeyendaTotales
+                items={leyendaPendientes(
+                  datos.pendientes_atencion.resumen.por_tipo,
+                )}
+              />
+            }
             loading={loading}
           >
             <BloquePendientes pendientes={datos.pendientes_atencion} />
           </DashboardBloque>
         </div>
-      </div>
 
-      {/* Bloques de cartera y de abastecimiento */}
-      <div className="grid gap-3 xl:grid-cols-12">
-        <div className="xl:col-span-6">
+        <div className="h-full xl:col-span-4">
           <DashboardBloque
             titulo="Cobros pendientes"
-            descripcion="Comprobantes emitidos que todavia no se cobraron"
+            descripcion="Por tipo de comprobante"
             contador={datos.cobros_pendientes.resumen.total_comprobantes}
-            acciones={accionesFlujo("cobros")}
+            acciones={accionesFlujo(
+              "cobros",
+              <Select
+                aria-label="Moneda de la cartera"
+                data={["Soles", "D�lares"]}
+                value={monedaCobros}
+                onChange={(valor) => valor && setMonedaCobros(valor)}
+                radius="lg"
+                size="xs"
+                w={104}
+                classNames={CLASES_INPUT}
+                comboboxProps={{ withinPortal: true }}
+              />,
+            )}
             loading={loading}
           >
-            <BloqueCobros cobros={datos.cobros_pendientes} />
+            <BloqueCobros
+              cobros={datos.cobros_pendientes}
+              moneda={monedaCobros}
+            />
           </DashboardBloque>
         </div>
 
-        <div className="xl:col-span-6">
+        <div className="h-full xl:col-span-5">
           <DashboardBloque
             titulo="Compras pendientes de recepcion"
-            descripcion="Ordenes formalizadas que aun no llegaron al almacen"
+            descripcion="Ordenes por antiguedad"
             contador={datos.compras_pendientes.resumen.total_ocs}
             acciones={accionesFlujo("compras")}
             loading={loading}

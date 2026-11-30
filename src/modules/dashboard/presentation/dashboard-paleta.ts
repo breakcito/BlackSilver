@@ -41,7 +41,8 @@ export interface ITonoDashboard {
     | "pink"
     | "lime"
     | "cyan"
-    | "gray";
+    | "gray"
+    | `violet.${number}`;
   /** Clase de Tailwind para el texto. */
   texto: string;
   /** Clase de Tailwind para un punto solido. */
@@ -161,6 +162,9 @@ export const PUNTO_TONO: Record<string, string> = {
   pink: "bg-pink-500",
   teal: "bg-teal-500",
   gray: "bg-zinc-500",
+  "violet.9": "bg-violet-800",
+  "violet.6": "bg-violet-600",
+  "violet.3": "bg-violet-400",
 };
 
 /**
@@ -175,15 +179,40 @@ export const tonoStock = (estado: string): ITonoDashboard =>
 /**
  * Tono de una alerta de mantenimiento.
  *
- * "Vencido" ya supero el umbral (rojo), "Critico" esta a punto (ambar) y
- * "Proximo" todavia tiene margen (celeste). Una dimension que esta en "OK"
- * es neutra: no compite visualmente con la que si aprieta.
+ * El bloque de mantenimiento es VIOLETA a proposito: si usara rojo y ambar
+ * seria indistinguible del de Stock critico, que ya tiene esos dos colores.
+ * La identidad del bloque va en el violeta y el nivel se sigue leyendo por
+ * la rampa (mas oscuro = mas urgente) y por el texto de la cifra ("Vencio
+ * hace 12 h" / "Faltan 8 h").
  */
 export const tonoMantenimiento = (nivel: string): ITonoDashboard => {
-  if (nivel === "Vencido") return TONOS.red;
-  if (nivel === "Crítico") return TONOS.yellow;
-  if (nivel === "Próximo") return TONOS.cyan;
-  return TONOS.gray;
+  if (nivel === "Vencido") {
+    return {
+      ...TONOS.violet,
+      chip: "violet.9",
+      punto: "bg-violet-800",
+      barra: "bg-violet-700",
+      texto: "text-violet-200",
+    };
+  }
+
+  if (nivel === "Crítico") {
+    return {
+      ...TONOS.violet,
+      chip: "violet.6",
+      punto: "bg-violet-600",
+      barra: "bg-violet-500",
+      texto: "text-violet-300",
+    };
+  }
+
+  return {
+    ...TONOS.violet,
+    chip: "violet.3",
+    punto: "bg-violet-400",
+    barra: "bg-violet-300",
+    texto: "text-violet-400",
+  };
 };
 
 /**
@@ -214,3 +243,31 @@ export const tonoEtapa = (etapa: string): ITonoDashboard => {
   if (etapa === "En Despacho") return TONOS.pink;
   return TONOS.gray;
 };
+
+/**
+ * Leyenda del embudo de pendientes: color, nombre y cifra por origen.
+ *
+ * Vive en la paleta porque el color de cada serie es el mismo que el de
+ * las barras del grafico: si se definieran en dos lados, dejarian de
+ * coincidir.
+ *
+ * @param porTipo Conteo por tipo de documento (REQUERIMIENTO / SOLICITUD).
+ */
+export const leyendaPendientes = (
+  porTipo: { tipo: string; cantidad: number }[],
+): { color: string; texto: string; valor: string }[] => [
+  {
+    color: "pink",
+    texto: "Requerim.",
+    valor: String(
+      porTipo.find((tipo) => tipo.tipo === "REQUERIMIENTO")?.cantidad ?? 0,
+    ),
+  },
+  {
+    color: "lime",
+    texto: "Solicitud",
+    valor: String(
+      porTipo.find((tipo) => tipo.tipo === "SOLICITUD")?.cantidad ?? 0,
+    ),
+  },
+];
