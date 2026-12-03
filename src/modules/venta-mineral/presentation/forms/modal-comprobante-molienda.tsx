@@ -19,7 +19,7 @@ import type {
 import { ComprobanteFormPanel } from "../components/comprobante-form-panel";
 import { inputClasses } from "../components/input-classes";
 import {
-  calcularImportesDesdeTotal,
+  calcularImportes,
   DETRACCION_ESTANDAR_POR_DEFECTO,
   IGV_POR_DEFECTO,
   RUC_MOLINO_IOLITE,
@@ -50,8 +50,8 @@ interface Props {
 /**
  * Registro y edicion del comprobante de molienda.
  *
- * El importe (cantidad_toneladas x precio_por_tonelada) YA incluye IGV,
- * por lo que se desglosa a partir del total. Por defecto es autodetraible.
+ * El subtotal es (cantidad_toneladas x precio_por_tonelada), sobre el cual se
+ * aplica el IGV, el total y la detraccion. Por defecto es autodetraible.
  */
 export const ModalComprobanteMolienda = ({
   close,
@@ -101,7 +101,7 @@ export const ModalComprobanteMolienda = ({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const totalBruto = useMemo(
+  const subtotal = useMemo(
     () =>
       subtotalFlete(
         Number(cantidadToneladas) || 0,
@@ -112,14 +112,15 @@ export const ModalComprobanteMolienda = ({
 
   const importes = useMemo(
     () =>
-      calcularImportesDesdeTotal(
-        totalBruto,
+      calcularImportes(
+        subtotal,
         Number(porcentajeIgv) || 0,
         conDetraccion ? Number(porcentajeDetraccion) || 0 : 0,
+        1,
         conDetraccion && esAutodetraible,
       ),
     [
-      totalBruto,
+      subtotal,
       porcentajeIgv,
       porcentajeDetraccion,
       conDetraccion,

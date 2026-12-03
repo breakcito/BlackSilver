@@ -99,7 +99,7 @@ export interface ImportesComprobante {
 }
 
 /**
- * Cascada de importes partiendo del SUBTOTAL (flete y liquidacion).
+ * Cascada de importes partiendo del SUBTOTAL (flete, molienda y liquidacion).
  *
  * subtotal -> igv -> total -> detraccion -> neto a pagar.
  */
@@ -139,7 +139,7 @@ export const calcularImportes = (
 };
 
 /**
- * Cascada de importes partiendo del TOTAL con IGV incluido (molienda y analisis).
+ * Cascada de importes partiendo del TOTAL con IGV incluido (analisis).
  *
  * Conserva todos los decimales intermedios y redondea solo al final.
  */
