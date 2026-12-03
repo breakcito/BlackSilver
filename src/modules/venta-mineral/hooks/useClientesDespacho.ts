@@ -5,9 +5,8 @@ import type { ClienteResponse } from "../../clientes/service/clientes.responses"
 /**
  * Clientes para las liquidaciones y los analisis asumidos por el cliente.
  *
- * No se filtran por `para_carbon`: en mineral no hay una marca que separe al
- * cliente de mineral del de carbon, asi que se muestran todos los clientes
- * activos.
+ * Solo incluye clientes que NO son para carbon (`para_carbon = false`) y
+ * estan activos.
  *
  * El catalogo NO se carga al entrar al modulo: se pide al abrir el modal
  * que lo necesita (analisis o liquidacion).
@@ -20,9 +19,14 @@ export const useClientesDespacho = () => {
   const cargar = useCallback(async () => {
     setIsLoading(true);
     try {
-      const data = await ClientesService.getClientes();
+      const data = await ClientesService.getClientes({ para_carbon: false });
       setClientes(
-        (data ?? []).filter((c) => c.estado !== "Inactivo" && c.estado !== "Eliminado"),
+        (data ?? []).filter(
+          (c) =>
+            !c.para_carbon &&
+            c.estado !== "Inactivo" &&
+            c.estado !== "Eliminado",
+        ),
       );
     } catch (error) {
       console.error(error);
@@ -32,5 +36,15 @@ export const useClientesDespacho = () => {
     }
   }, []);
 
-  return { clientes, isLoading, cargar };
+  const agregarCliente = useCallback((nuevo: ClienteResponse) => {
+    setClientes((prev) =>
+      prev.some((c) => c.id_cliente === nuevo.id_cliente)
+        ? prev
+        : [...prev, nuevo].sort((a, b) =>
+            a.razon_social.localeCompare(b.razon_social),
+          ),
+    );
+  }, []);
+
+  return { clientes, isLoading, cargar, agregarCliente };
 };

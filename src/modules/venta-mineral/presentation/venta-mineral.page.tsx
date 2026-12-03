@@ -75,7 +75,11 @@ export const VentaMineralPage = () => {
 
   const acciones = useDetalleDespacho(refrescarDetalle);
   const catalogos = useCatalogosDespacho();
-  const { clientes, cargar: cargarClientes } = useClientesDespacho();
+  const {
+    clientes,
+    cargar: cargarClientes,
+    agregarCliente,
+  } = useClientesDespacho();
 
   /* ---------------- Estado de los modales ---------------- */
   const [modalDespacho, setModalDespacho] = useState<{
@@ -597,6 +601,7 @@ export const VentaMineralPage = () => {
                   })()
                 : null
             }
+            onClienteCreado={agregarCliente}
             onGuardar={async (payload) => {
               const idDespacho = modalLiquidacion.despacho.id_despacho_mineral;
               const ok = modalLiquidacion.liquidacion

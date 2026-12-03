@@ -36,6 +36,9 @@ import type {
   FleteDespachoItem,
   LiquidacionMineralItem,
 } from "../../service/venta-mineral.responses";
+import { ModalEstandar } from "../../../../presentation/utils/modal-estandar";
+import { RegistroCliente } from "../../../clientes/presentation/registro-cliente/registro-cliente";
+import type { ClienteResponse } from "../../../clientes/service/clientes.responses";
 import { inputClasses } from "../components/input-classes";
 import {
   calcularImportesLiquidacion,
@@ -87,6 +90,7 @@ interface Props {
   liquidacion?: LiquidacionMineralItem | null;
   /** Ultima liquidacion registrada del despacho (para precargar al crear una nueva). */
   ultimaLiquidacion?: LiquidacionMineralItem | null;
+  onClienteCreado?: (cliente: ClienteResponse) => void;
   onGuardar: (payload: RegistrarLiquidacionRequest) => Promise<boolean>;
 }
 
@@ -99,6 +103,7 @@ export const ModalLiquidacion = ({
   flete,
   liquidacion,
   ultimaLiquidacion,
+  onClienteCreado,
   onGuardar,
 }: Props) => {
   const esEdicion = Boolean(liquidacion);
@@ -186,6 +191,7 @@ export const ModalLiquidacion = ({
   );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [openNuevoCliente, setOpenNuevoCliente] = useState(false);
 
   const clientesVisibles = useMemo(() => {
     const q = busquedaCliente.trim();
@@ -411,27 +417,44 @@ export const ModalLiquidacion = ({
 
       {/* ---------------- Datos generales ---------------- */}
       <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
-        <Select
-          label="Cliente"
-          placeholder="Selecciona el cliente"
-          data={clientesVisibles.map((c) => ({
-            value: String(c.id_cliente),
-            label: c.razon_social,
-          }))}
-          value={idCliente}
-          onChange={setIdCliente}
-          searchable
-          searchValue={busquedaCliente}
-          onSearchChange={setBusquedaCliente}
-          nothingFoundMessage="Sin clientes"
-          comboboxProps={{ withinPortal: true }}
-          disabled={saving}
-          classNames={inputClasses}
-          size="xs"
-          radius="lg"
-          clearable
-          required
-        />
+        <Group gap="xs" align="flex-end" wrap="nowrap">
+          <Select
+            label="Cliente"
+            placeholder="Selecciona el cliente"
+            data={clientesVisibles.map((c) => ({
+              value: String(c.id_cliente),
+              label: c.razon_social,
+            }))}
+            value={idCliente}
+            onChange={setIdCliente}
+            searchable
+            searchValue={busquedaCliente}
+            onSearchChange={setBusquedaCliente}
+            nothingFoundMessage="Sin clientes"
+            comboboxProps={{ withinPortal: true }}
+            disabled={saving}
+            className="flex-1"
+            classNames={inputClasses}
+            size="xs"
+            radius="lg"
+            clearable
+            required
+          />
+          <Tooltip label="Nuevo cliente" withArrow>
+            <ActionIcon
+              variant="light"
+              color="indigo"
+              size="md"
+              radius="lg"
+              onClick={() => setOpenNuevoCliente(true)}
+              disabled={saving}
+              aria-label="Nuevo cliente"
+              className="shrink-0"
+            >
+              <IconPlus size={16} />
+            </ActionIcon>
+          </Tooltip>
+        </Group>
         <TextInput
           label="Código de la liquidación"
           placeholder="LIQ-0001"
@@ -848,6 +871,23 @@ export const ModalLiquidacion = ({
           {esEdicion ? "Guardar cambios" : "Registrar liquidación"}
         </Button>
       </Group>
+
+      <ModalEstandar
+        opened={openNuevoCliente}
+        close={() => setOpenNuevoCliente(false)}
+        title="Registrar cliente"
+        size="md"
+      >
+        <RegistroCliente
+          modoCarbon={false}
+          onCancel={() => setOpenNuevoCliente(false)}
+          onSuccess={(nuevo) => {
+            onClienteCreado?.(nuevo);
+            setIdCliente(String(nuevo.id_cliente));
+            setOpenNuevoCliente(false);
+          }}
+        />
+      </ModalEstandar>
     </Stack>
   );
 };
