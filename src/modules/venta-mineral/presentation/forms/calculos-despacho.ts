@@ -81,12 +81,12 @@ export const montoDetraccion = (
   return redondearEntero ? roundDetraccion(exacto) : round2(exacto);
 };
 
-/** Neto a pagar: el total menos la detraccion (o el total si es autodetraible). */
+/** Neto a pagar: el total menos la detraccion (esAutodetraible solo afecta al momento del pago). */
 export const netoAPagar = (
   total: number,
   detraccion: number,
-  esAutodetraible: boolean = false,
-): number => (esAutodetraible ? round2(total) : round2(total - detraccion));
+  _esAutodetraible: boolean = false,
+): number => round2(total - detraccion);
 
 export interface ImportesComprobante {
   subtotal: number;

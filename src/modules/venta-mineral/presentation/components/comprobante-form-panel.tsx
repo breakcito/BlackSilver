@@ -193,9 +193,7 @@ export const ComprobanteFormPanel = ({
             </Text>
           )}
           <Text size="xs" c="gray">
-            {conDetraccion && esAutodetraible
-              ? "Total a pagar"
-              : "Neto a pagar"}
+            Neto a pagar
             <Text size="sm" fw={800} c="lime.3">
               {simbolo} {formatNumber(importes.neto_a_pagar)}
             </Text>

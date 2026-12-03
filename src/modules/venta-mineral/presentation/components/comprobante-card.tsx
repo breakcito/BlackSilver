@@ -199,7 +199,7 @@ export const ComprobanteCard = ({
 
         <div>
           <Text size="xs" c="gray">
-            {comprobante.es_autodetraible ? "Total a pagar" : "Neto a pagar"}
+            Neto a pagar
           </Text>
           <Text size="sm" fw={700} c="lime.3">
             {simbolo} {formatNumber(comprobante.neto_a_pagar)}
