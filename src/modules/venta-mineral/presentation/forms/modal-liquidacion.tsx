@@ -812,7 +812,7 @@ export const ModalLiquidacion = ({
         className="bg-zinc-900/60 border border-zinc-800 relative bottom-3"
       >
         <Text size="xs" fw={700} c="gray" tt="uppercase" mb="xs">
-          Importes de la liquidación ({formatNumber(importes.peso_seco_neto)}{" "}
+          Importes de la liquidación ({formatNumber(importes.peso_seco_neto, 3)}{" "}
           TMSN × {SIMBOLO} {formatNumber(importes.valor_por_tonelada)})
         </Text>
         <SimpleGrid cols={{ base: 2, md: 5 }} spacing="sm">
