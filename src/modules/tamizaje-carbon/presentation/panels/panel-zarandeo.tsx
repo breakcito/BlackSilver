@@ -383,7 +383,9 @@ export const PanelZarandeo = ({ selector }: PanelZarandeoProps) => {
     setZarandeosSeleccionados((prev) => {
       if (prev.length === 0) return prev;
       const visibles = new Set(
-        tamizajesFiltrados.map((z) => z.id_zarandeo_carbon),
+        tamizajesFiltrados
+          .filter((z) => !z.id_grupo_gastos)
+          .map((z) => z.id_zarandeo_carbon),
       );
       const filtrados = prev.filter((z) => visibles.has(z.id_zarandeo_carbon));
       return filtrados.length === prev.length ? prev : filtrados;

@@ -87,6 +87,12 @@ export function OperacionesAgrupadas<
     return mapa;
   }, [grupos, sinAgrupar]);
 
+  /** Registros que todavia no pertenecen a ninguna operacion agrupada. */
+  const registrosSinAgrupar = useMemo(
+    () => sinAgrupar.filter((r) => !r.id_grupo_gastos),
+    [sinAgrupar],
+  );
+
   return (
     <Stack gap="md">
       {barraSeleccion}
@@ -164,12 +170,13 @@ export function OperacionesAgrupadas<
             {tituloSinAgrupar}
           </Text>
           <Badge size="sm" variant="light" color="blue" radius="xl">
-            {sinAgrupar.length} registro{sinAgrupar.length === 1 ? "" : "s"}
+            {registrosSinAgrupar.length} registro
+            {registrosSinAgrupar.length === 1 ? "" : "s"}
           </Badge>
         </Group>
 
         <DataTableEstandar
-          records={sinAgrupar}
+          records={registrosSinAgrupar}
           columns={columns}
           idAccessor={idAccessor}
           loading={loading}

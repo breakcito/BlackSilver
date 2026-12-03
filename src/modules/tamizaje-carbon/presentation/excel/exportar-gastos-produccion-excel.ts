@@ -182,7 +182,10 @@ const COLUMNAS: Columna[] = [
     titulo: "TOTAL",
     ancho: 14,
     fmt: "numero",
-    valor: (f) => num(f.total),
+    valor: (f) =>
+      f.total !== null && f.total !== undefined
+        ? num(f.total)
+        : Math.round(num(f.cantidad) * num(f.precio_unitario) * 100) / 100,
     total: (rango) => `SUM(${rango})`,
   },
   {
@@ -214,6 +217,7 @@ export const construirExcelGastosProduccion = (
   );
 
   const builder: ExcelBuilderFn = async (workbook: ExcelJS.Workbook) => {
+    workbook.calcProperties.fullCalcOnLoad = true;
     const ws = workbook.addWorksheet("GASTOS DE PRODUCCION");
 
     const fontNormal: Partial<ExcelJS.Font> = {
@@ -352,8 +356,13 @@ export const construirExcelGastosProduccion = (
 
         if (col.total) {
           const letra = letraColumna(idx + 1);
+          const suma = gastos.reduce((acc, g) => {
+            const v = col.valor(g);
+            return acc + (typeof v === "number" && !Number.isNaN(v) ? v : 0);
+          }, 0);
           celda.value = {
             formula: col.total(`${letra}${FILA_DATOS}:${letra}${ULTIMA_FILA_DATO}`),
+            result: Math.round(suma * 100) / 100,
           };
         }
       });

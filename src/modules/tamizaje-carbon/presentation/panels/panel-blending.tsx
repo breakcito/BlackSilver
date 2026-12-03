@@ -153,7 +153,11 @@ export const PanelBlending = ({ selector }: PanelBlendingProps) => {
   useEffect(() => {
     setBlendingsSeleccionados((prev) => {
       if (prev.length === 0) return prev;
-      const visibles = new Set(blendings.map((b) => b.id_blending_carbon));
+      const visibles = new Set(
+        blendings
+          .filter((b) => !b.id_grupo_gastos)
+          .map((b) => b.id_blending_carbon),
+      );
       const filtrados = prev.filter((b) => visibles.has(b.id_blending_carbon));
       return filtrados.length === prev.length ? prev : filtrados;
     });

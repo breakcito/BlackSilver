@@ -22,7 +22,6 @@ export const FormProveedor = ({
   const [error, setError] = useState<string | null>(null);
 
   const [tipoEntidad, setTipoEntidad] = useState<TipoEntidad>(TipoEntidad.Juridica);
-  const [dni, setDni] = useState("");
   const [ruc, setRuc] = useState("");
   const [razonSocial, setRazonSocial] = useState("");
   const [direccion, setDireccion] = useState("");
@@ -34,7 +33,6 @@ export const FormProveedor = ({
   const handleTipoEntidadChange = (val: string | null) => {
     if (val) {
       setTipoEntidad(val as TipoEntidad);
-      setDni("");
       setRuc("");
       setError(null);
     }
@@ -47,14 +45,14 @@ export const FormProveedor = ({
     if (razonSocial.trim().length < 3) {
       return "La razón social o nombre es muy corto";
     }
-    if (tipoEntidad === TipoEntidad.Natural) {
-      if (!dni || !/^\d{8}$/.test(dni)) {
-        return "El DNI debe tener exactamente 8 dígitos";
-      }
-    } else {
-      if (!ruc || !/^(10|20)\d{9}$/.test(ruc)) {
-        return "El RUC debe tener 11 dígitos y comenzar con 10 o 20";
-      }
+    if (!ruc || !/^\d{11}$/.test(ruc)) {
+      return "El RUC debe tener exactamente 11 dígitos";
+    }
+    if (tipoEntidad === TipoEntidad.Natural && !ruc.startsWith("10")) {
+      return "El RUC de una persona natural debe comenzar con 10";
+    }
+    if (tipoEntidad === TipoEntidad.Juridica && !ruc.startsWith("20")) {
+      return "El RUC de una persona jurídica debe comenzar con 20";
     }
     if (correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
       return "Correo no válido";
@@ -79,8 +77,7 @@ export const FormProveedor = ({
         razon_social: razonSocial.trim(),
         para_mantenimiento: paraMantenimiento,
         para_transporte: paraTransporte,
-        dni: tipoEntidad === TipoEntidad.Natural ? dni : undefined,
-        ruc: tipoEntidad === TipoEntidad.Juridica ? ruc : undefined,
+        ruc,
         direccion: direccion.trim() || undefined,
         telefono: telefono.trim() || undefined,
         correo: correo.trim() || undefined,
