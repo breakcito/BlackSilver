@@ -138,6 +138,16 @@ export const ModalLiquidacion = ({
   const [merma, setMerma] = useState<number | string>(
     () => base?.merma ?? MERMA_POR_DEFECTO,
   );
+  const [pesoSecoNetoEditado, setPesoSecoNetoEditado] = useState(() =>
+    Boolean(base),
+  );
+  const [pesoSecoNetoManual, setPesoSecoNetoManual] = useState<number | string>(
+    () => {
+      if (base) return base.peso_seco_neto ?? 0;
+      const ph = Number(flete?.peso_neto ?? 0) || Number(flete?.peso_guia ?? 0);
+      return round3(Math.max(0, ph * (1 - MERMA_POR_DEFECTO / 100)));
+    },
+  );
 
   /* ---------------- Elementos (detalles) ---------------- */
   const [detalles, setDetalles] = useState<DetalleFormItem[]>(() => {
@@ -156,6 +166,12 @@ export const ModalLiquidacion = ({
   });
 
   /* ---------------- Impuestos y deducciones ---------------- */
+  const [totalPagablesEditado, setTotalPagablesEditado] = useState(() =>
+    Boolean(base),
+  );
+  const [totalPagablesManual, setTotalPagablesManual] = useState<
+    number | string
+  >(() => (base ? (base.total_pagables ?? 0) : 0));
   const [totalDeducciones, setTotalDeducciones] = useState<number | string>(
     () => base?.total_deducciones ?? 0,
   );
@@ -186,21 +202,47 @@ export const ModalLiquidacion = ({
     return round3(Math.max(0, phNum * (1 - humNum / 100)));
   };
 
+  const recalcularPesoSecoNeto = (ps: number | string, m: number | string) => {
+    const psNum = Number(ps) || 0;
+    const mNum = Number(m) || 0;
+    return round3(Math.max(0, psNum * (1 - mNum / 100)));
+  };
+
   const handlePesoHumedoChange = (val: number | string) => {
     setPesoHumedo(val);
     setPesoSecoEditado(false);
-    setPesoSecoManual(recalcularPesoSeco(val, porcentajeHumedad));
+    const nuevoPs = recalcularPesoSeco(val, porcentajeHumedad);
+    setPesoSecoManual(nuevoPs);
+    setPesoSecoNetoEditado(false);
+    setPesoSecoNetoManual(recalcularPesoSecoNeto(nuevoPs, merma));
   };
 
   const handleHumedadChange = (val: number | string) => {
     setPorcentajeHumedad(val);
     setPesoSecoEditado(false);
-    setPesoSecoManual(recalcularPesoSeco(pesoHumedo, val));
+    const nuevoPs = recalcularPesoSeco(pesoHumedo, val);
+    setPesoSecoManual(nuevoPs);
+    setPesoSecoNetoEditado(false);
+    setPesoSecoNetoManual(recalcularPesoSecoNeto(nuevoPs, merma));
   };
 
   const handlePesoSecoChange = (val: number | string) => {
     setPesoSecoEditado(true);
     setPesoSecoManual(val);
+    setPesoSecoNetoEditado(false);
+    setPesoSecoNetoManual(recalcularPesoSecoNeto(val, merma));
+  };
+
+  const handleMermaChange = (val: number | string) => {
+    setMerma(val);
+    setPesoSecoNetoEditado(false);
+    const ps = pesoSecoEditado ? pesoSecoManual : importes.peso_seco;
+    setPesoSecoNetoManual(recalcularPesoSecoNeto(ps, val));
+  };
+
+  const handlePesoSecoNetoChange = (val: number | string) => {
+    setPesoSecoNetoEditado(true);
+    setPesoSecoNetoManual(val);
   };
 
   const actualizarDetalle = (
@@ -208,8 +250,8 @@ export const ModalLiquidacion = ({
     patch: Partial<DetalleFormItem>,
     recalcularPagable: boolean = false,
   ) => {
-    setDetalles((prev) =>
-      prev.map((item, i) => {
+    setDetalles((prev) => {
+      const siguienteLista = prev.map((item, i) => {
         if (i !== indice) return item;
         const siguiente = { ...item, ...patch };
         if (recalcularPagable) {
@@ -225,8 +267,15 @@ export const ModalLiquidacion = ({
           }
         }
         return siguiente;
-      }),
-    );
+      });
+      setTotalPagablesEditado(false);
+      setTotalPagablesManual(
+        round2(
+          siguienteLista.reduce((acc, d) => acc + (Number(d.pagable) || 0), 0),
+        ),
+      );
+      return siguienteLista;
+    });
   };
 
   const agregarDetalle = () => {
@@ -238,14 +287,32 @@ export const ModalLiquidacion = ({
   };
 
   const quitarDetalle = (indice: number) => {
-    setDetalles((prev) => prev.filter((_, i) => i !== indice));
+    setDetalles((prev) => {
+      const siguienteLista = prev.filter((_, i) => i !== indice);
+      setTotalPagablesEditado(false);
+      setTotalPagablesManual(
+        round2(
+          siguienteLista.reduce((acc, d) => acc + (Number(d.pagable) || 0), 0),
+        ),
+      );
+      return siguienteLista;
+    });
   };
 
-  const totalPagables = useMemo(
+  const handleTotalPagablesChange = (val: number | string) => {
+    setTotalPagablesEditado(true);
+    setTotalPagablesManual(val);
+  };
+
+  const totalPagablesCalculado = useMemo(
     () =>
       round2(detalles.reduce((acc, d) => acc + (Number(d.pagable) || 0), 0)),
     [detalles],
   );
+
+  const totalPagables = totalPagablesEditado
+    ? Number(totalPagablesManual) || 0
+    : totalPagablesCalculado;
 
   const importes = useMemo(
     () =>
@@ -254,6 +321,9 @@ export const ModalLiquidacion = ({
         porcentaje_humedad: Number(porcentajeHumedad) || 0,
         peso_seco_manual: pesoSecoEditado ? Number(pesoSecoManual) || 0 : null,
         merma: Number(merma) || 0,
+        peso_seco_neto_manual: pesoSecoNetoEditado
+          ? Number(pesoSecoNetoManual) || 0
+          : null,
         total_pagables: totalPagables,
         total_deducciones: Number(totalDeducciones) || 0,
         porcentaje_igv: Number(porcentajeIgv) || 0,
@@ -265,6 +335,8 @@ export const ModalLiquidacion = ({
       pesoSecoEditado,
       pesoSecoManual,
       merma,
+      pesoSecoNetoEditado,
+      pesoSecoNetoManual,
       totalPagables,
       totalDeducciones,
       porcentajeIgv,
@@ -286,6 +358,12 @@ export const ModalLiquidacion = ({
         ? Number(pesoSecoManual) || 0
         : importes.peso_seco,
       merma: Number(merma) || 0,
+      peso_seco_neto: pesoSecoNetoEditado
+        ? Number(pesoSecoNetoManual) || 0
+        : importes.peso_seco_neto,
+      total_pagables: totalPagablesEditado
+        ? Number(totalPagablesManual) || 0
+        : importes.total_pagables,
       total_deducciones: Number(totalDeducciones) || 0,
       porcentaje_igv: Number(porcentajeIgv) || 0,
       porcentaje_detraccion: Number(porcentajeDetraccion) || 0,
@@ -478,7 +556,7 @@ export const ModalLiquidacion = ({
         <NumberInput
           label="Merma (%)"
           value={merma}
-          onChange={setMerma}
+          onChange={handleMermaChange}
           max={100}
           hideControls
           disabled={saving}
@@ -488,11 +566,12 @@ export const ModalLiquidacion = ({
         />
         <NumberInput
           label="TMSN (t)"
-          value={importes.peso_seco_neto}
-          onChange={() => {}}
+          value={
+            pesoSecoNetoEditado ? pesoSecoNetoManual : importes.peso_seco_neto
+          }
+          onChange={handlePesoSecoNetoChange}
           hideControls
-          readOnly
-          disabled
+          disabled={saving}
           classNames={inputClasses}
           size="xs"
           radius="lg"
@@ -671,14 +750,18 @@ export const ModalLiquidacion = ({
       />
       {/* ---------------- Deducciones y Valor por TM ---------------- */}
       <div className="flex flex-row gap-4 items-center relative bottom-2">
-        <div>
-          <Text size="xs" c="gray">
-            Total pagables
-          </Text>
-          <Badge color="teal" variant="light" size="lg" radius="md" mt={4}>
-            {SIMBOLO} {formatNumber(importes.total_pagables)}
-          </Badge>
-        </div>
+        <NumberInput
+          label={`Total pagables (${SIMBOLO})`}
+          value={
+            totalPagablesEditado ? totalPagablesManual : importes.total_pagables
+          }
+          onChange={handleTotalPagablesChange}
+          hideControls
+          disabled={saving}
+          classNames={inputClasses}
+          size="xs"
+          radius="lg"
+        />
         <NumberInput
           label={`Total deducciones (${SIMBOLO})`}
           value={totalDeducciones}

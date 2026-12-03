@@ -254,7 +254,7 @@ export interface ImportesLiquidacion {
  * Importes de una liquidacion de mineral (en DOLARES).
  *
  * peso_seco (TMS)      = peso_humedo * (1 - %humedad/100) [editable]
- * peso_seco_neto (TMSN)= peso_seco * (1 - %merma/100)
+ * peso_seco_neto (TMSN)= peso_seco * (1 - %merma/100) [editable]
  * total_pagables       = suma(detalles.pagable)
  * valor_por_tonelada   = total_pagables - total_deducciones
  * subtotal             = valor_por_tonelada * peso_seco_neto
@@ -268,6 +268,7 @@ export const calcularImportesLiquidacion = (params: {
   porcentaje_humedad: number;
   peso_seco_manual?: number | null;
   merma: number;
+  peso_seco_neto_manual?: number | null;
   total_pagables: number;
   total_deducciones: number;
   porcentaje_igv: number;
@@ -285,7 +286,14 @@ export const calcularImportesLiquidacion = (params: {
       ? round3(Math.max(0, Number(params.peso_seco_manual) || 0))
       : pesoSecoCalculado;
 
-  const pesoSecoNeto = round3(Math.max(0, pesoSeco * (1 - merma / 100)));
+  const pesoSecoNetoCalculado = round3(
+    Math.max(0, pesoSeco * (1 - merma / 100)),
+  );
+  const pesoSecoNeto =
+    params.peso_seco_neto_manual !== undefined &&
+    params.peso_seco_neto_manual !== null
+      ? round3(Math.max(0, Number(params.peso_seco_neto_manual) || 0))
+      : pesoSecoNetoCalculado;
 
   const totalPagablesExacto = Math.max(0, Number(params.total_pagables) || 0);
   const totalDeduccionesExacto = Math.max(

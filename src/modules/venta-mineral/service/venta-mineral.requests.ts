@@ -251,6 +251,8 @@ export interface RegistrarLiquidacionRequest {
   porcentaje_humedad?: number | null;
   peso_seco?: number | null;
   merma?: number | null;
+  peso_seco_neto?: number | null;
+  total_pagables?: number | null;
   total_deducciones?: number | null;
   porcentaje_igv?: number | null;
   porcentaje_detraccion?: number | null;
@@ -281,6 +283,8 @@ export const Schema_Liquidacion = z.object({
     .min(0, "Entre 0 y 100")
     .max(100, "Entre 0 y 100")
     .nullish(),
+  peso_seco_neto: z.number().min(0, "No puede ser negativo").nullish(),
+  total_pagables: z.number().min(0, "No puede ser negativo").nullish(),
   total_deducciones: z.number().min(0, "No puede ser negativo").nullish(),
   porcentaje_igv: z
     .number()
