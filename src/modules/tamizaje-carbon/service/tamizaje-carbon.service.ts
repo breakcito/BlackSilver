@@ -134,9 +134,13 @@ export const TamizajeCarbonService = {
    */
   /**
    * Grupos de gastos de un tipo de operacion con sus totales.
+   *
+   * `mes` y `anio` acotan el listado al periodo que se esta viendo.
    */
   getGruposGastos: async (filters: {
     tipo: TipoOperacionGrupoGastos;
+    mes?: number;
+    anio?: number;
   }): Promise<IRespuesta<GrupoGastosItem[]>> => {
     const { data } = await api.get<IRespuesta<GrupoGastosItem[]>>(
       `${PATH}/grupos-gastos`,

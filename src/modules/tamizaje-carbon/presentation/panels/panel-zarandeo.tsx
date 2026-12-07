@@ -163,13 +163,15 @@ export const PanelZarandeo = ({ selector }: PanelZarandeoProps) => {
     try {
       const resp = await TamizajeCarbonService.getGruposGastos({
         tipo: TipoOperacionGrupoGastos.Zarandeo,
+        mes: mes ? Number(mes) : undefined,
+        anio: anio ? Number(anio) : undefined,
       });
       setGruposGastos(resp.success && resp.data ? resp.data : []);
     } catch (err) {
       console.error(err);
       setGruposGastos([]);
     }
-  }, []);
+  }, [mes, anio]);
 
   useEffect(() => {
     cargarGruposGastos();
