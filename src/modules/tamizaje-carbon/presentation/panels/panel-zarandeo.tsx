@@ -28,6 +28,7 @@ import {
   PencilSquareIcon,
   PlusIcon,
   ScaleIcon,
+  TrashIcon,
   EyeIcon,
 } from "@heroicons/react/24/outline";
 import type { DataTableColumn } from "mantine-datatable";
@@ -46,7 +47,10 @@ import { useExportarGastosProduccion } from "../../hooks/useExportarGastosProduc
 import { ModalAjustarStock } from "../modal-ajustar-stock";
 import { ModalRegistrarZarandeo } from "../modal-registrar-zarandeo";
 import { ModalGastosProduccion } from "../modal-gastos-produccion";
-import { OperacionesAgrupadas } from "../components/operaciones-agrupadas";
+import {
+  OperacionesAgrupadas,
+  type ResumenGrupoGastos,
+} from "../components/operaciones-agrupadas";
 import { ModalEvidenciasZarandeo } from "../modal-evidencias-zarandeo";
 import { ModalRangoFechasExportar } from "../modal-rango-fechas-exportar";
 import type {
@@ -94,7 +98,7 @@ interface PanelZarandeoProps {
 }
 
 export const PanelZarandeo = ({ selector }: PanelZarandeoProps) => {
-  const { notifyError, notifyInfo } = useNotify();
+  const { notifyError, notifyInfo, notifySuccess } = useNotify();
 
   const currentYear = new Date().getFullYear();
   const currentMonth = new Date().getMonth() + 1;
@@ -123,6 +127,11 @@ export const PanelZarandeo = ({ selector }: PanelZarandeoProps) => {
   /** Zarandeo a editar: el stock se recalcula al guardar. */
   const [zarandeoEditar, setZarandeoEditar] =
     useState<ZarandeoCarbonItem | null>(null);
+  const [zarandeoEliminar, setZarandeoEliminar] =
+    useState<ZarandeoCarbonItem | null>(null);
+  const [grupoEliminar, setGrupoEliminar] =
+    useState<ResumenGrupoGastos | null>(null);
+  const [eliminando, setEliminando] = useState(false);
   /**
    * Zarandeos marcados en la tabla. Los gastos de produccion se registran
    * para un GRUPO de zarandeos, nunca para uno solo: se seleccionan varias
@@ -630,23 +639,39 @@ export const PanelZarandeo = ({ selector }: PanelZarandeoProps) => {
       {
         accessor: "acciones",
         title: "",
-        width: 60,
+        width: 92,
         textAlign: "center",
         render: (r) => (
-          <Tooltip label="Editar zarandeo (recalcula el stock)" withArrow>
-            <ActionIcon
-              variant="light"
-              color="teal"
-              size="md"
-              radius="md"
-              onClick={(e) => {
-                e.stopPropagation();
-                setZarandeoEditar(r);
-              }}
-            >
-              <PencilSquareIcon className="w-4 h-4" />
-            </ActionIcon>
-          </Tooltip>
+          <Group gap={4} justify="center" wrap="nowrap">
+            <Tooltip label="Editar zarandeo (recalcula el stock)" withArrow>
+              <ActionIcon
+                variant="light"
+                color="teal"
+                size="md"
+                radius="md"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setZarandeoEditar(r);
+                }}
+              >
+                <PencilSquareIcon className="w-4 h-4" />
+              </ActionIcon>
+            </Tooltip>
+            <Tooltip label="Eliminar zarandeo (revierte el stock)" withArrow>
+              <ActionIcon
+                variant="light"
+                color="red"
+                size="md"
+                radius="md"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setZarandeoEliminar(r);
+                }}
+              >
+                <TrashIcon className="w-4 h-4" />
+              </ActionIcon>
+            </Tooltip>
+          </Group>
         ),
       },
     ],
@@ -1070,6 +1095,7 @@ export const PanelZarandeo = ({ selector }: PanelZarandeoProps) => {
           onVerGastos={(idGrupo) =>
             setGastosModal({ idGrupo, idsMiembros: [] })
           }
+          onEliminarGrupo={(g) => setGrupoEliminar(g)}
           barraSeleccion={barraSeleccionZarandeos}
         />
       </div>
@@ -1325,6 +1351,162 @@ export const PanelZarandeo = ({ selector }: PanelZarandeoProps) => {
           </Stack>
         </Modal>
       )}
+
+      {/* Confirmación eliminar zarandeo individual */}
+      <Modal
+        opened={zarandeoEliminar !== null}
+        onClose={() => !eliminando && setZarandeoEliminar(null)}
+        centered
+        radius="xl"
+        withCloseButton={false}
+        size="md"
+        overlayProps={{ backgroundOpacity: 0.55, blur: 3 }}
+        classNames={{
+          content: "bg-zinc-950 border border-white/10 shadow-2xl shadow-black",
+        }}
+      >
+        <Stack gap="md" align="center" className="p-6">
+          <Badge color="red" variant="light" size="lg" radius="xl">
+            <TrashIcon className="w-5 h-5" />
+          </Badge>
+          <Text fw={800} size="lg" c="white" ta="center">
+            Eliminar zarandeo
+          </Text>
+          <Text size="sm" c="zinc.4" ta="center">
+            Se eliminará el zarandeo de{" "}
+            <Text component="span" fw={700} c="white">
+              {zarandeoEliminar?.tipo_carbon_nombre} (
+              {formatTN(zarandeoEliminar?.cantidad_zarandeada)})
+            </Text>
+            , se revertirán los stocks de carbón y se liberarán las cargas de
+            compra asociadas.
+          </Text>
+          <Group justify="center" gap="sm" mt="xs" w="100%">
+            <Button
+              variant="subtle"
+              color="gray"
+              radius="xl"
+              onClick={() => setZarandeoEliminar(null)}
+              disabled={eliminando}
+              fullWidth
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="filled"
+              color="red"
+              radius="xl"
+              loading={eliminando}
+              onClick={async () => {
+                if (!zarandeoEliminar) return;
+                setEliminando(true);
+                try {
+                  const res = await TamizajeCarbonService.eliminarZarandeo(
+                    zarandeoEliminar.id_zarandeo_carbon,
+                  );
+                  if (res.success) {
+                    notifySuccess(res.message || "Zarandeo eliminado");
+                    setZarandeoEliminar(null);
+                    await recargarTodo();
+                  } else {
+                    notifyError(res.message || "No se pudo eliminar el zarandeo");
+                  }
+                } catch (err: unknown) {
+                  notifyError(
+                    err instanceof Error
+                      ? err.message
+                      : "Error al eliminar el zarandeo",
+                  );
+                } finally {
+                  setEliminando(false);
+                }
+              }}
+              fullWidth
+              leftSection={<TrashIcon className="w-4 h-4" />}
+            >
+              Sí, eliminar
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+
+      {/* Confirmación eliminar grupo de zarandeos + gastos */}
+      <Modal
+        opened={grupoEliminar !== null}
+        onClose={() => !eliminando && setGrupoEliminar(null)}
+        centered
+        radius="xl"
+        withCloseButton={false}
+        size="md"
+        overlayProps={{ backgroundOpacity: 0.55, blur: 3 }}
+        classNames={{
+          content: "bg-zinc-950 border border-white/10 shadow-2xl shadow-black",
+        }}
+      >
+        <Stack gap="md" align="center" className="p-6">
+          <Badge color="red" variant="light" size="lg" radius="xl">
+            <TrashIcon className="w-5 h-5" />
+          </Badge>
+          <Text fw={800} size="lg" c="white" ta="center">
+            Eliminar grupo de zarandeos
+          </Text>
+          <Text size="sm" c="zinc.4" ta="center">
+            Se eliminarán{" "}
+            <Text component="span" fw={700} c="red.4">
+              todos los zarandeos y los {grupoEliminar?.gastos_cantidad ?? 0}{" "}
+              gasto(s) de producción
+            </Text>{" "}
+            de este grupo, revirtiendo los stocks de carbón y liberando las
+            cargas asociadas.
+          </Text>
+          <Group justify="center" gap="sm" mt="xs" w="100%">
+            <Button
+              variant="subtle"
+              color="gray"
+              radius="xl"
+              onClick={() => setGrupoEliminar(null)}
+              disabled={eliminando}
+              fullWidth
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="filled"
+              color="red"
+              radius="xl"
+              loading={eliminando}
+              onClick={async () => {
+                if (!grupoEliminar) return;
+                setEliminando(true);
+                try {
+                  const res = await TamizajeCarbonService.eliminarGrupoGastos(
+                    grupoEliminar.id_grupo_gastos,
+                  );
+                  if (res.success) {
+                    notifySuccess(res.message || "Grupo eliminado");
+                    setGrupoEliminar(null);
+                    await recargarTodo();
+                  } else {
+                    notifyError(res.message || "No se pudo eliminar el grupo");
+                  }
+                } catch (err: unknown) {
+                  notifyError(
+                    err instanceof Error
+                      ? err.message
+                      : "Error al eliminar el grupo",
+                  );
+                } finally {
+                  setEliminando(false);
+                }
+              }}
+              fullWidth
+              leftSection={<TrashIcon className="w-4 h-4" />}
+            >
+              Sí, eliminar grupo
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
     </div>
   );
 };

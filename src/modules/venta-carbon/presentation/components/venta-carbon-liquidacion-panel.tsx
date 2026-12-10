@@ -1,4 +1,5 @@
 import {
+  ActionIcon,
   Badge,
   Button,
   Divider,
@@ -14,7 +15,9 @@ import {
   IconCoins,
   IconDeviceFloppy,
   IconDownload,
+  IconEdit,
   IconReceipt,
+  IconTrash,
   IconWallet,
 } from "@tabler/icons-react";
 import dayjs from "dayjs";
@@ -27,6 +30,7 @@ import { useExportarLiquidacionVenta } from "../../hooks/useExportarLiquidacionV
 import type {
   ComprobanteVentaCarbonItem,
   LiquidacionVentaCarbonItem,
+  PagoVentaCarbonItem,
   VentaCarbonResumen,
 } from "../../service/venta-carbon.responses";
 
@@ -49,6 +53,28 @@ interface Props {
     venta: VentaCarbonResumen,
     liquidacion: LiquidacionVentaCarbonItem,
     comprobante: ComprobanteVentaCarbonItem,
+  ) => void;
+  onEliminarLiquidacion?: (
+    venta: VentaCarbonResumen,
+    liquidacion: LiquidacionVentaCarbonItem,
+  ) => void;
+  onEditarComprobante?: (
+    venta: VentaCarbonResumen,
+    comprobante: ComprobanteVentaCarbonItem,
+  ) => void;
+  onEliminarComprobante?: (
+    venta: VentaCarbonResumen,
+    comprobante: ComprobanteVentaCarbonItem,
+  ) => void;
+  onEditarPago?: (
+    venta: VentaCarbonResumen,
+    comprobante: ComprobanteVentaCarbonItem,
+    pago: PagoVentaCarbonItem,
+  ) => void;
+  onEliminarPago?: (
+    venta: VentaCarbonResumen,
+    comprobante: ComprobanteVentaCarbonItem,
+    pago: PagoVentaCarbonItem,
   ) => void;
 }
 
@@ -80,6 +106,11 @@ export const VentaCarbonLiquidacionPanel = ({
   onConfirmarLiquidacion,
   onRegistrarComprobante,
   onRegistrarPago,
+  onEliminarLiquidacion,
+  onEditarComprobante,
+  onEliminarComprobante,
+  onEditarPago,
+  onEliminarPago,
 }: Props) => {
   const comprobante = liquidacion.comprobante;
 
@@ -257,6 +288,27 @@ export const VentaCarbonLiquidacionPanel = ({
               Registrar pago
             </Button>
           )}
+          {onEliminarLiquidacion && (
+            <Tooltip
+              label={
+                comprobante !== null
+                  ? "Elimina primero el comprobante asociado"
+                  : "Eliminar liquidación"
+              }
+              withArrow
+            >
+              <ActionIcon
+                variant="light"
+                color="red"
+                size="md"
+                radius="md"
+                disabled={enCurso || comprobante !== null}
+                onClick={() => onEliminarLiquidacion(venta, liquidacion)}
+              >
+                <IconTrash size={16} />
+              </ActionIcon>
+            </Tooltip>
+          )}
         </Group>
       </Group>
 
@@ -297,13 +349,49 @@ export const VentaCarbonLiquidacionPanel = ({
                 {comprobante.estado}
               </Badge>
             </Group>
-            <Text size="11px" c="gray" mt={2}>
-              Emision:{" "}
-              {comprobante.fecha_emision
-                ? dayjs(comprobante.fecha_emision).format("DD/MM/YYYY")
-                : "—"}{" "}
-              · Registrado por {comprobante.empleado_registro ?? "—"}
-            </Text>
+            <Group gap="xs" wrap="nowrap">
+              <Text size="11px" c="gray" mt={2}>
+                Emision:{" "}
+                {comprobante.fecha_emision
+                  ? dayjs(comprobante.fecha_emision).format("DD/MM/YYYY")
+                  : "—"}{" "}
+                · Registrado por {comprobante.empleado_registro ?? "—"}
+              </Text>
+              {onEditarComprobante && (
+                <Tooltip label="Editar comprobante" withArrow>
+                  <ActionIcon
+                    variant="light"
+                    color="indigo"
+                    size="md"
+                    radius="md"
+                    onClick={() => onEditarComprobante(venta, comprobante)}
+                  >
+                    <IconEdit size={16} />
+                  </ActionIcon>
+                </Tooltip>
+              )}
+              {onEliminarComprobante && (
+                <Tooltip
+                  label={
+                    comprobante.pagos.length > 0
+                      ? "Elimina primero los pagos registrados"
+                      : "Eliminar comprobante"
+                  }
+                  withArrow
+                >
+                  <ActionIcon
+                    variant="light"
+                    color="red"
+                    size="md"
+                    radius="md"
+                    disabled={comprobante.pagos.length > 0}
+                    onClick={() => onEliminarComprobante(venta, comprobante)}
+                  >
+                    <IconTrash size={16} />
+                  </ActionIcon>
+                </Tooltip>
+              )}
+            </Group>
           </Group>
 
           <Group gap="lg" mt="xs" wrap="wrap">
@@ -446,9 +534,41 @@ export const VentaCarbonLiquidacionPanel = ({
                       >
                         {pago.es_para_detraccion ? "Detraccion" : "Neto"}
                       </Badge>
-                      <Text size="sm" fw={700} c="white" className="shrink-0">
-                        {formatPEN(pago.monto_pagado)}
-                      </Text>
+                      <Group gap={4} wrap="nowrap">
+                        <Text size="sm" fw={700} c="white" className="shrink-0">
+                          {formatPEN(pago.monto_pagado)}
+                        </Text>
+                        {onEditarPago && (
+                          <Tooltip label="Editar pago" withArrow>
+                            <ActionIcon
+                              variant="subtle"
+                              color="indigo"
+                              size="sm"
+                              radius="xl"
+                              onClick={() =>
+                                onEditarPago(venta, comprobante, pago)
+                              }
+                            >
+                              <IconEdit size={14} />
+                            </ActionIcon>
+                          </Tooltip>
+                        )}
+                        {onEliminarPago && (
+                          <Tooltip label="Eliminar pago" withArrow>
+                            <ActionIcon
+                              variant="subtle"
+                              color="red"
+                              size="sm"
+                              radius="xl"
+                              onClick={() =>
+                                onEliminarPago(venta, comprobante, pago)
+                              }
+                            >
+                              <IconTrash size={14} />
+                            </ActionIcon>
+                          </Tooltip>
+                        )}
+                      </Group>
                     </Group>
                     <Text size="xs" c="gray" >
                       {pago.medio_pago} · Op: {pago.numero_operacion || "S/N"}

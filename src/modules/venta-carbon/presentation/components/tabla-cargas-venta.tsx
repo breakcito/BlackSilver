@@ -1,4 +1,5 @@
 import {
+  ActionIcon,
   Badge,
   Button,
   Group,
@@ -7,7 +8,11 @@ import {
   Text,
   Tooltip,
 } from "@mantine/core";
-import { CheckCircleIcon } from "@heroicons/react/24/outline";
+import {
+  CheckCircleIcon,
+  PencilSquareIcon,
+  TrashIcon,
+} from "@heroicons/react/24/outline";
 import dayjs from "dayjs";
 
 import { formatNumber } from "../../../../shared/functions/formatNumber";
@@ -17,6 +22,8 @@ interface Props {
   cargas: CargaVentaCarbonItem[];
   /** Muestra el boton "Confirmar llegada" (cargas todavia en camino). */
   onConfirmarLlegada?: (carga: CargaVentaCarbonItem) => void;
+  onEditarCarga?: (carga: CargaVentaCarbonItem) => void;
+  onEliminarCarga?: (carga: CargaVentaCarbonItem) => void;
   /**
    * Columnas de importes (precio base y neto). Solo tiene sentido en las
    * cargas que ya estan liquidadas.
@@ -51,6 +58,8 @@ const formatDateTime = (iso: string | null | undefined): string => {
 export const TablaCargasVenta = ({
   cargas,
   onConfirmarLlegada,
+  onEditarCarga,
+  onEliminarCarga,
   mostrarImportes = false,
   mostrarRecepcion = false,
   offset = 0,
@@ -372,36 +381,69 @@ export const TablaCargasVenta = ({
                 </>
               )}
               <Table.Td ta={"center"}>
-                {onConfirmarLlegada ? (
-                  carga.id_blending_carbon ? (
-                    <Button
-                      size="xs"
-                      radius="md"
-                      color="teal"
-                      variant="light"
-                      leftSection={<CheckCircleIcon className="w-3.5 h-3.5" />}
-                      onClick={() => onConfirmarLlegada(carga)}
-                      className="font-semibold"
-                    >
-                      Confirmar llegada
-                    </Button>
-                  ) : (
-                    // Carga sin blending (registrada antes de que existiera
-                    // el blending): no hay lote del que descontar el stock.
-                    <Tooltip
-                      label="Esta carga no tiene blending: no se puede confirmar la llegada"
-                      withArrow
-                    >
-                      <Badge size="sm" variant="light" color="gray" radius="md">
-                        Sin blending
-                      </Badge>
+                <Group gap={4} justify="center" wrap="nowrap">
+                  {onConfirmarLlegada &&
+                    (carga.id_blending_carbon ? (
+                      <Button
+                        size="xs"
+                        radius="md"
+                        color="teal"
+                        variant="light"
+                        leftSection={<CheckCircleIcon className="w-3.5 h-3.5" />}
+                        onClick={() => onConfirmarLlegada(carga)}
+                        className="font-semibold"
+                      >
+                        Confirmar llegada
+                      </Button>
+                    ) : (
+                      <Tooltip
+                        label="Esta carga no tiene blending: no se puede confirmar la llegada"
+                        withArrow
+                      >
+                        <Badge
+                          size="sm"
+                          variant="light"
+                          color="gray"
+                          radius="md"
+                        >
+                          Sin blending
+                        </Badge>
+                      </Tooltip>
+                    ))}
+                  {onEditarCarga && !carga.id_liquidacion_venta_carbon && (
+                    <Tooltip label="Editar carga" withArrow>
+                      <ActionIcon
+                        variant="light"
+                        color="indigo"
+                        size="md"
+                        radius="md"
+                        onClick={() => onEditarCarga(carga)}
+                      >
+                        <PencilSquareIcon className="w-4 h-4" />
+                      </ActionIcon>
                     </Tooltip>
-                  )
-                ) : (
-                  <Text size="xs" c="dimmed">
-                    —
-                  </Text>
-                )}
+                  )}
+                  {onEliminarCarga && !carga.id_liquidacion_venta_carbon && (
+                    <Tooltip label="Eliminar carga" withArrow>
+                      <ActionIcon
+                        variant="light"
+                        color="red"
+                        size="md"
+                        radius="md"
+                        onClick={() => onEliminarCarga(carga)}
+                      >
+                        <TrashIcon className="w-4 h-4" />
+                      </ActionIcon>
+                    </Tooltip>
+                  )}
+                  {!onConfirmarLlegada &&
+                    !onEditarCarga &&
+                    !onEliminarCarga && (
+                      <Text size="xs" c="dimmed">
+                        —
+                      </Text>
+                    )}
+                </Group>
               </Table.Td>
             </Table.Tr>
           );

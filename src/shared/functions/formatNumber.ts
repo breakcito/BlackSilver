@@ -1,22 +1,36 @@
 /**
- * Formatea un número agregando comas cada 3 dígitos
- * y eliminando ceros decimales innecesarios a la derecha.
+ * Formatea un número para presentación/impresión (separador de miles `,` y decimal `.`).
+ * - No usar en cálculos ni como valor de inputs controlados.
+ * - Maneja null/undefined/NaN/Infinity/-0 de forma segura.
+ *
+ * Ejemplos:
+ * - formatNumber(1234.5)       -> "1,234.50"
+ * - formatNumber(1234.5678, 2) -> "1,234.57"
+ * - formatNumber(1101.8, 0)    -> "1,102"
+ * - formatNumber(3.148, 3, 3)  -> "3.148"
+ * - formatNumber(12.3456, 6)   -> "12.3456"
  */
 export function formatNumber(
-  value: number | string,
-  decimals: number = 2,
+  value: number | string | null | undefined,
+  maxDecimals: number = 2,
+  minDecimals?: number,
 ): string {
-  // 1. Convertimos a número en caso de que el valor venga como string
-  const num = typeof value === "string" ? parseFloat(value) : value;
+  const safeMax = Math.max(0, Math.min(20, Math.floor(maxDecimals)));
+  const safeMin =
+    minDecimals !== undefined
+      ? Math.max(0, Math.min(safeMax, Math.floor(minDecimals)))
+      : Math.min(2, safeMax);
 
-  // 2. Validamos que el resultado sea un número real para evitar errores (NaN)
-  if (isNaN(num)) {
-    return "0";
-  }
+  const parsed =
+    typeof value === "string"
+      ? parseFloat(value.replace(/,/g, "").trim())
+      : Number(value);
 
-  // 3. Aplicamos el formato nativo
+  const normalized =
+    !Number.isFinite(parsed) || Math.abs(parsed) < 1e-12 ? 0 : parsed;
+
   return new Intl.NumberFormat("en-US", {
-    minimumFractionDigits: 0, // No fuerza ceros innecesarios (ej. 10.00 -> 10)
-    maximumFractionDigits: decimals, // Límite máximo de decimales permitidos (puedes ajustarlo)
-  }).format(num);
+    minimumFractionDigits: safeMin,
+    maximumFractionDigits: safeMax,
+  }).format(normalized);
 }

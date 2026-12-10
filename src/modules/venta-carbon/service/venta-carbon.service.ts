@@ -1,6 +1,10 @@
 import { api } from "../../../service/_api";
 import type { IRespuesta } from "../../../shared/interfaces/_response";
 import type {
+  ActualizarCargaVentaPayload,
+  ActualizarComprobanteVentaPayload,
+  ActualizarPagoVentaPayload,
+  ActualizarVentaCarbonPayload,
   CargaLiquidacionFormItem,
   CargaVentaFormItem,
   ConfirmarLlegadaPayload,
@@ -349,6 +353,102 @@ export const VentaCarbonService = {
       `${PATH}/${idVentaCarbon}/comprobantes/${idComprobante}/pagos`,
       formData,
       { headers: { "Content-Type": "multipart/form-data" } },
+    );
+    return data;
+  },
+
+  actualizarVenta: async (
+    idVentaCarbon: number,
+    payload: ActualizarVentaCarbonPayload,
+  ): Promise<IRespuesta<VentaCarbonResumen>> => {
+    const { data } = await api.put<IRespuesta<VentaCarbonResumen>>(
+      `${PATH}/${idVentaCarbon}`,
+      payload,
+    );
+    return data;
+  },
+
+  eliminarVenta: async (idVentaCarbon: number): Promise<IRespuesta<null>> => {
+    const { data } = await api.delete<IRespuesta<null>>(
+      `${PATH}/${idVentaCarbon}`,
+    );
+    return data;
+  },
+
+  actualizarCarga: async (
+    idVentaCarbon: number,
+    idCarga: number,
+    payload: ActualizarCargaVentaPayload,
+  ): Promise<IRespuesta<VentaCarbonResumen>> => {
+    const { data } = await api.put<IRespuesta<VentaCarbonResumen>>(
+      `${PATH}/${idVentaCarbon}/cargas/${idCarga}`,
+      payload,
+    );
+    return data;
+  },
+
+  eliminarCarga: async (
+    idVentaCarbon: number,
+    idCarga: number,
+  ): Promise<IRespuesta<VentaCarbonResumen>> => {
+    const { data } = await api.delete<IRespuesta<VentaCarbonResumen>>(
+      `${PATH}/${idVentaCarbon}/cargas/${idCarga}`,
+    );
+    return data;
+  },
+
+  eliminarLiquidacion: async (
+    idVentaCarbon: number,
+    idLiquidacion: number,
+  ): Promise<IRespuesta<VentaCarbonResumen>> => {
+    const { data } = await api.delete<IRespuesta<VentaCarbonResumen>>(
+      `${PATH}/${idVentaCarbon}/liquidaciones/${idLiquidacion}`,
+    );
+    return data;
+  },
+
+  actualizarComprobante: async (
+    idVentaCarbon: number,
+    idComprobante: number,
+    payload: ActualizarComprobanteVentaPayload,
+  ): Promise<IRespuesta<VentaCarbonResumen>> => {
+    const { data } = await api.put<IRespuesta<VentaCarbonResumen>>(
+      `${PATH}/${idVentaCarbon}/comprobantes/${idComprobante}`,
+      payload,
+    );
+    return data;
+  },
+
+  eliminarComprobante: async (
+    idVentaCarbon: number,
+    idComprobante: number,
+  ): Promise<IRespuesta<VentaCarbonResumen>> => {
+    const { data } = await api.delete<IRespuesta<VentaCarbonResumen>>(
+      `${PATH}/${idVentaCarbon}/comprobantes/${idComprobante}`,
+    );
+    return data;
+  },
+
+  actualizarPago: async (
+    idVentaCarbon: number,
+    idComprobante: number,
+    idPago: number,
+    payload: ActualizarPagoVentaPayload,
+  ): Promise<IRespuesta<VentaCarbonResumen>> => {
+    const { data } = await api.put<IRespuesta<VentaCarbonResumen>>(
+      `${PATH}/${idVentaCarbon}/comprobantes/${idComprobante}/pagos/${idPago}`,
+      payload,
+    );
+    return data;
+  },
+
+  eliminarPago: async (
+    idVentaCarbon: number,
+    idComprobante: number,
+    idPago: number,
+  ): Promise<IRespuesta<VentaCarbonResumen>> => {
+    const { data } = await api.delete<IRespuesta<VentaCarbonResumen>>(
+      `${PATH}/${idVentaCarbon}/comprobantes/${idComprobante}/pagos/${idPago}`,
     );
     return data;
   },

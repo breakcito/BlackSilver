@@ -3,6 +3,9 @@ import type { IRespuesta } from "../../../shared/interfaces/_response";
 import type {
   ActualizarCargaRequest,
   ActualizarCompraCarbonRequest,
+  ActualizarComprobanteCompraPayload,
+  ActualizarPagoProveedorPayload,
+  ActualizarPagoTransportePayload,
   CrearCompraCarbonRequest,
   CargaFormItem,
   RegistrarComprobanteProveedorPayload,
@@ -143,6 +146,111 @@ export const CompraCarbonService = {
   anularCompra: async (idCompraCarbon: number): Promise<IRespuesta<null>> => {
     const { data } = await api.post<IRespuesta<null>>(
       `${PATH}/${idCompraCarbon}/anular`,
+    );
+    return data;
+  },
+
+  eliminarCompra: async (idCompraCarbon: number): Promise<IRespuesta<null>> => {
+    const { data } = await api.delete<IRespuesta<null>>(
+      `${PATH}/${idCompraCarbon}`,
+    );
+    return data;
+  },
+
+  eliminarCarga: async (
+    idCompraCarbon: number,
+    idCarga: number,
+  ): Promise<IRespuesta<CompraCarbonDetalleResponse>> => {
+    const { data } = await api.delete<IRespuesta<CompraCarbonDetalleResponse>>(
+      `${PATH}/${idCompraCarbon}/cargas/${idCarga}`,
+    );
+    return data;
+  },
+
+  actualizarComprobanteProveedor: async (
+    idCompraCarbon: number,
+    idComprobante: number,
+    payload: ActualizarComprobanteCompraPayload,
+  ): Promise<IRespuesta<CompraCarbonDetalleResponse>> => {
+    const { data } = await api.put<IRespuesta<CompraCarbonDetalleResponse>>(
+      `${PATH}/${idCompraCarbon}/comprobantes-proveedor/${idComprobante}`,
+      payload,
+    );
+    return data;
+  },
+
+  eliminarComprobanteProveedor: async (
+    idCompraCarbon: number,
+    idComprobante: number,
+  ): Promise<IRespuesta<CompraCarbonDetalleResponse>> => {
+    const { data } = await api.delete<IRespuesta<CompraCarbonDetalleResponse>>(
+      `${PATH}/${idCompraCarbon}/comprobantes-proveedor/${idComprobante}`,
+    );
+    return data;
+  },
+
+  actualizarComprobanteTransporte: async (
+    idCompraCarbon: number,
+    idComprobante: number,
+    payload: ActualizarComprobanteCompraPayload,
+  ): Promise<IRespuesta<CompraCarbonDetalleResponse>> => {
+    const { data } = await api.put<IRespuesta<CompraCarbonDetalleResponse>>(
+      `${PATH}/${idCompraCarbon}/comprobantes-transporte/${idComprobante}`,
+      payload,
+    );
+    return data;
+  },
+
+  eliminarComprobanteTransporte: async (
+    idCompraCarbon: number,
+    idComprobante: number,
+  ): Promise<IRespuesta<CompraCarbonDetalleResponse>> => {
+    const { data } = await api.delete<IRespuesta<CompraCarbonDetalleResponse>>(
+      `${PATH}/${idCompraCarbon}/comprobantes-transporte/${idComprobante}`,
+    );
+    return data;
+  },
+
+  actualizarPagoProveedor: async (
+    idCompraCarbon: number,
+    idPago: number,
+    payload: ActualizarPagoProveedorPayload,
+  ): Promise<IRespuesta<CompraCarbonDetalleResponse>> => {
+    const { data } = await api.put<IRespuesta<CompraCarbonDetalleResponse>>(
+      `${PATH}/${idCompraCarbon}/pagos-proveedor/${idPago}`,
+      payload,
+    );
+    return data;
+  },
+
+  eliminarPagoProveedor: async (
+    idCompraCarbon: number,
+    idPago: number,
+  ): Promise<IRespuesta<CompraCarbonDetalleResponse>> => {
+    const { data } = await api.delete<IRespuesta<CompraCarbonDetalleResponse>>(
+      `${PATH}/${idCompraCarbon}/pagos-proveedor/${idPago}`,
+    );
+    return data;
+  },
+
+  actualizarPagoTransporte: async (
+    idCompraCarbon: number,
+    idPago: number,
+    payload: ActualizarPagoTransportePayload,
+  ): Promise<IRespuesta<CompraCarbonDetalleResponse>> => {
+    const { data } = await api.put<IRespuesta<CompraCarbonDetalleResponse>>(
+      `${PATH}/${idCompraCarbon}/pagos-transporte/${idPago}`,
+      payload,
+    );
+    return data;
+  },
+
+  eliminarPagoTransporte: async (
+    idCompraCarbon: number,
+    idPago: number,
+  ): Promise<IRespuesta<CompraCarbonDetalleResponse>> => {
+    const { data } = await api.delete<IRespuesta<CompraCarbonDetalleResponse>>(
+      `${PATH}/${idCompraCarbon}/pagos-transporte/${idPago}`,
     );
     return data;
   },

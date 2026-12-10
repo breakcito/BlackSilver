@@ -24,6 +24,7 @@ import type {
   CargaVentaCarbonItem,
   ComprobanteVentaCarbonItem,
   LiquidacionVentaCarbonItem,
+  PagoVentaCarbonItem,
   VentaCarbonResumen,
 } from "../../service/venta-carbon.responses";
 
@@ -57,6 +58,36 @@ interface Props {
     venta: VentaCarbonResumen,
     liquidacion: LiquidacionVentaCarbonItem,
     comprobante: ComprobanteVentaCarbonItem,
+  ) => void;
+  onEditarCarga?: (
+    venta: VentaCarbonResumen,
+    carga: CargaVentaCarbonItem,
+  ) => void;
+  onEliminarCarga?: (
+    venta: VentaCarbonResumen,
+    carga: CargaVentaCarbonItem,
+  ) => void;
+  onEliminarLiquidacion?: (
+    venta: VentaCarbonResumen,
+    liquidacion: LiquidacionVentaCarbonItem,
+  ) => void;
+  onEditarComprobante?: (
+    venta: VentaCarbonResumen,
+    comprobante: ComprobanteVentaCarbonItem,
+  ) => void;
+  onEliminarComprobante?: (
+    venta: VentaCarbonResumen,
+    comprobante: ComprobanteVentaCarbonItem,
+  ) => void;
+  onEditarPago?: (
+    venta: VentaCarbonResumen,
+    comprobante: ComprobanteVentaCarbonItem,
+    pago: PagoVentaCarbonItem,
+  ) => void;
+  onEliminarPago?: (
+    venta: VentaCarbonResumen,
+    comprobante: ComprobanteVentaCarbonItem,
+    pago: PagoVentaCarbonItem,
   ) => void;
 }
 
@@ -120,6 +151,13 @@ export const VentaCarbonDetalle = ({
   onConfirmarLiquidacion,
   onRegistrarComprobante,
   onRegistrarPago,
+  onEditarCarga,
+  onEliminarCarga,
+  onEliminarLiquidacion,
+  onEditarComprobante,
+  onEliminarComprobante,
+  onEditarPago,
+  onEliminarPago,
 }: Props) => {
   const [tab, setTab] = useState("en-camino");
 
@@ -251,6 +289,14 @@ export const VentaCarbonDetalle = ({
             <TablaCargasVenta
               cargas={cargasEnCamino}
               onConfirmarLlegada={(carga) => onConfirmarLlegada(detalle, carga)}
+              onEditarCarga={
+                onEditarCarga ? (carga) => onEditarCarga(detalle, carga) : undefined
+              }
+              onEliminarCarga={
+                onEliminarCarga
+                  ? (carga) => onEliminarCarga(detalle, carga)
+                  : undefined
+              }
             />
           )}
         </Tabs.Panel>
@@ -330,7 +376,20 @@ export const VentaCarbonDetalle = ({
                   {/* Las cargas del grupo se ven igual que las de cualquier
                       otra seccion: misma tabla, mismas columnas. Como ya
                       llegaron, se muestran tambien los datos de la recepcion. */}
-                  <TablaCargasVenta cargas={grupo.cargas} mostrarRecepcion />
+                  <TablaCargasVenta
+                    cargas={grupo.cargas}
+                    mostrarRecepcion
+                    onEditarCarga={
+                      onEditarCarga
+                        ? (carga) => onEditarCarga(detalle, carga)
+                        : undefined
+                    }
+                    onEliminarCarga={
+                      onEliminarCarga
+                        ? (carga) => onEliminarCarga(detalle, carga)
+                        : undefined
+                    }
+                  />
                 </Paper>
               ))}
             </div>
@@ -368,6 +427,11 @@ export const VentaCarbonDetalle = ({
                   onConfirmarLiquidacion={onConfirmarLiquidacion}
                   onRegistrarComprobante={onRegistrarComprobante}
                   onRegistrarPago={onRegistrarPago}
+                  onEliminarLiquidacion={onEliminarLiquidacion}
+                  onEditarComprobante={onEditarComprobante}
+                  onEliminarComprobante={onEliminarComprobante}
+                  onEditarPago={onEditarPago}
+                  onEliminarPago={onEliminarPago}
                 />
               ))}
             </div>

@@ -3,6 +3,7 @@ import {
   Badge,
   Button,
   Group,
+  Modal,
   Paper,
   Select,
   Stack,
@@ -23,6 +24,7 @@ import {
   ScaleIcon,
   CurrencyDollarIcon,
   PaperClipIcon,
+  TrashIcon,
 } from "@heroicons/react/24/outline";
 import type { DataTableColumn } from "mantine-datatable";
 
@@ -41,7 +43,10 @@ import { useExportarGastosProduccion } from "../../hooks/useExportarGastosProduc
 import { ModalRegistrarBlending } from "../modal-registrar-blending";
 import { ModalAgregarStockBlending } from "../modal-agregar-stock-blending";
 import { ModalGastosProduccion } from "../modal-gastos-produccion";
-import { OperacionesAgrupadas } from "../components/operaciones-agrupadas";
+import {
+  OperacionesAgrupadas,
+  type ResumenGrupoGastos,
+} from "../components/operaciones-agrupadas";
 import { ModalEvidenciasBlending } from "../modal-evidencias-blending";
 import { ModalRangoFechasExportar } from "../modal-rango-fechas-exportar";
 import type {
@@ -78,7 +83,7 @@ interface PanelBlendingProps {
 }
 
 export const PanelBlending = ({ selector }: PanelBlendingProps) => {
-  const { notifyError, notifyInfo } = useNotify();
+  const { notifyError, notifyInfo, notifySuccess } = useNotify();
 
   const currentYear = new Date().getFullYear();
   const currentMonth = new Date().getMonth() + 1;
@@ -107,6 +112,11 @@ export const PanelBlending = ({ selector }: PanelBlendingProps) => {
   } = useExportarGastosProduccion();
   const [blendingEditar, setBlendingEditar] =
     useState<BlendingCarbonItem | null>(null);
+  const [blendingEliminar, setBlendingEliminar] =
+    useState<BlendingCarbonItem | null>(null);
+  const [grupoEliminar, setGrupoEliminar] =
+    useState<ResumenGrupoGastos | null>(null);
+  const [eliminando, setEliminando] = useState(false);
   const [blendingStock, setBlendingStock] =
     useState<BlendingCarbonItem | null>(null);
   /**
@@ -513,6 +523,20 @@ export const PanelBlending = ({ selector }: PanelBlendingProps) => {
                 <PencilSquareIcon className="w-4 h-4" />
               </ActionIcon>
             </Tooltip>
+            <Tooltip label="Eliminar blending (devuelve stock)" withArrow>
+              <ActionIcon
+                variant="light"
+                color="red"
+                size="md"
+                radius="md"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setBlendingEliminar(r);
+                }}
+              >
+                <TrashIcon className="w-4 h-4" />
+              </ActionIcon>
+            </Tooltip>
           </Group>
         ),
       },
@@ -740,6 +764,7 @@ export const PanelBlending = ({ selector }: PanelBlendingProps) => {
         onVerGastos={(idGrupo) =>
           setGastosModal({ idGrupo, idsMiembros: [] })
         }
+        onEliminarGrupo={(g) => setGrupoEliminar(g)}
         barraSeleccion={barraSeleccionBlendings}
       />
 
@@ -883,6 +908,157 @@ export const PanelBlending = ({ selector }: PanelBlendingProps) => {
           </Stack>
         )}
       </ModalEstandar>
+
+      {/* Confirmación eliminar blending individual */}
+      <Modal
+        opened={blendingEliminar !== null}
+        onClose={() => !eliminando && setBlendingEliminar(null)}
+        centered
+        radius="xl"
+        withCloseButton={false}
+        size="md"
+        overlayProps={{ backgroundOpacity: 0.55, blur: 3 }}
+        classNames={{
+          content: "bg-zinc-950 border border-white/10 shadow-2xl shadow-black",
+        }}
+      >
+        <Stack gap="md" align="center" className="p-6">
+          <Badge color="red" variant="light" size="lg" radius="xl">
+            <TrashIcon className="w-5 h-5" />
+          </Badge>
+          <Text fw={800} size="lg" c="white" ta="center">
+            Eliminar blending {blendingEliminar?.correlativo}
+          </Text>
+          <Text size="sm" c="zinc.4" ta="center">
+            Se eliminará este blending y las toneladas tomadas se devolverán al
+            stock de carbón de sus calidades de origen.
+          </Text>
+          <Group justify="center" gap="sm" mt="xs" w="100%">
+            <Button
+              variant="subtle"
+              color="gray"
+              radius="xl"
+              onClick={() => setBlendingEliminar(null)}
+              disabled={eliminando}
+              fullWidth
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="filled"
+              color="red"
+              radius="xl"
+              loading={eliminando}
+              onClick={async () => {
+                if (!blendingEliminar) return;
+                setEliminando(true);
+                try {
+                  const res = await TamizajeCarbonService.eliminarBlending(
+                    blendingEliminar.id_blending_carbon,
+                  );
+                  if (res.success) {
+                    notifySuccess(res.message || "Blending eliminado");
+                    setBlendingEliminar(null);
+                    await recargarTodo();
+                  } else {
+                    notifyError(res.message || "No se pudo eliminar el blending");
+                  }
+                } catch (err: unknown) {
+                  notifyError(
+                    err instanceof Error
+                      ? err.message
+                      : "Error al eliminar el blending",
+                  );
+                } finally {
+                  setEliminando(false);
+                }
+              }}
+              fullWidth
+              leftSection={<TrashIcon className="w-4 h-4" />}
+            >
+              Sí, eliminar
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+
+      {/* Confirmación eliminar grupo de blendings + gastos */}
+      <Modal
+        opened={grupoEliminar !== null}
+        onClose={() => !eliminando && setGrupoEliminar(null)}
+        centered
+        radius="xl"
+        withCloseButton={false}
+        size="md"
+        overlayProps={{ backgroundOpacity: 0.55, blur: 3 }}
+        classNames={{
+          content: "bg-zinc-950 border border-white/10 shadow-2xl shadow-black",
+        }}
+      >
+        <Stack gap="md" align="center" className="p-6">
+          <Badge color="red" variant="light" size="lg" radius="xl">
+            <TrashIcon className="w-5 h-5" />
+          </Badge>
+          <Text fw={800} size="lg" c="white" ta="center">
+            Eliminar grupo de blendings
+          </Text>
+          <Text size="sm" c="zinc.4" ta="center">
+            Se eliminarán{" "}
+            <Text component="span" fw={700} c="red.4">
+              todos los blendings y los {grupoEliminar?.gastos_cantidad ?? 0}{" "}
+              gasto(s) de producción
+            </Text>{" "}
+            de este grupo, devolviendo el stock tomado a sus calidades de
+            origen.
+          </Text>
+          <Group justify="center" gap="sm" mt="xs" w="100%">
+            <Button
+              variant="subtle"
+              color="gray"
+              radius="xl"
+              onClick={() => setGrupoEliminar(null)}
+              disabled={eliminando}
+              fullWidth
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="filled"
+              color="red"
+              radius="xl"
+              loading={eliminando}
+              onClick={async () => {
+                if (!grupoEliminar) return;
+                setEliminando(true);
+                try {
+                  const res = await TamizajeCarbonService.eliminarGrupoGastos(
+                    grupoEliminar.id_grupo_gastos,
+                  );
+                  if (res.success) {
+                    notifySuccess(res.message || "Grupo eliminado");
+                    setGrupoEliminar(null);
+                    await recargarTodo();
+                  } else {
+                    notifyError(res.message || "No se pudo eliminar el grupo");
+                  }
+                } catch (err: unknown) {
+                  notifyError(
+                    err instanceof Error
+                      ? err.message
+                      : "Error al eliminar el grupo",
+                  );
+                } finally {
+                  setEliminando(false);
+                }
+              }}
+              fullWidth
+              leftSection={<TrashIcon className="w-4 h-4" />}
+            >
+              Sí, eliminar grupo
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
     </div>
   );
 };

@@ -1,5 +1,5 @@
 import { ActionIcon, Badge, Group, Stack, Text, Tooltip } from "@mantine/core";
-import { PencilSquareIcon } from "@heroicons/react/24/outline";
+import { PencilSquareIcon, TrashIcon } from "@heroicons/react/24/outline";
 
 import { formatNumber } from "../../../../shared/functions/formatNumber";
 import { EstadoCompraCarbon } from "../../../../shared/enums/compra-carbon/estado-compra-carbon";
@@ -18,10 +18,9 @@ interface Props {
   loading: boolean;
   /** Callback para editar una carga individual. */
   onEditarCarga?: (carga: CargaCompraCarbonItem) => void;
+  /** Callback para eliminar una carga individual. */
+  onEliminarCarga?: (carga: CargaCompraCarbonItem) => void;
 }
-
-const formatPEN = (n: number | string | null | undefined) =>
-  `S/ ${formatNumber(Number(n) || 0)}`;
 
 /**
  * Determina si una carga individual puede editarse. Regla: la cabecera NO
@@ -43,6 +42,7 @@ const puedeEditarCarga = (
   }
   if (carga.estado === "Anulado" || carga.estado === "Pagado") return false;
   if (
+    carga.id_zarandeo_carbon ||
     carga.id_comprobante_compra_carbon ||
     carga.id_pago_compra_carbon ||
     carga.id_comprobante_transporte_carbon
@@ -63,6 +63,7 @@ export const CompraCarbonDetalle = ({
   detalle,
   loading,
   onEditarCarga,
+  onEliminarCarga,
 }: Props) => {
   if (loading) {
     return (
@@ -227,7 +228,7 @@ export const CompraCarbonDetalle = ({
                           size="sm"
                           radius="md"
                         >
-                          {formatNumber(Number(d.porcentaje_ceniza))} %Ce
+                          {(Number(d.porcentaje_ceniza))} %Ce
                         </Badge>
                       ) : (
                         <Text c="dimmed">—</Text>
@@ -239,7 +240,7 @@ export const CompraCarbonDetalle = ({
                           size="sm"
                           radius="md"
                         >
-                          {formatNumber(Number(d.porcentaje_humedad))} %H2O
+                          {(Number(d.porcentaje_humedad))} %H2O
                         </Badge>
                       ) : (
                         <Text c="dimmed">—</Text>
@@ -248,43 +249,43 @@ export const CompraCarbonDetalle = ({
                   </td>
                   <td className="px-3 py-2 text-center font-mono font-bold text-white">
                     <Text size="xs" c={"teal"} fw={800}>
-                      {formatNumber(Number(d.cantidad))} TN
+                      {(Number(d.cantidad))} TN
                     </Text>
                     <Text size="11px" mt={5} c={"yellow"} fw={600}>
-                      {formatPEN(Number(d.precio_unitario))} x TN
+                      S/{(Number(d.precio_unitario))} x TN
                     </Text>
                   </td>
 
                   <td className="px-3 py-2 text-center">
                     <Text size="xs" fw={700} c={"blue.3"}>
                       {Number(d.costo_flete_por_tonelada) > 0
-                        ? formatPEN(Number(d.costo_flete_por_tonelada))
+                        ? `S/ ${Number(d.costo_flete_por_tonelada)}`
                         : "—"}
                     </Text>
                   </td>
 
                   <td className="px-3 py-2 text-center">
                     <Text size="xs" fw={800} c={"teal"}>
-                      {formatPEN(Number(d.subtotal))}
+                      S/ {Number(d.subtotal)}
                     </Text>
                     <Text size="11px" mt={5} c={"yellow"} fw={600}>
-                      {formatPEN(Number(d.precio_materia_prima))} M. PRIMA
+                      S/ {formatNumber(Number(d.precio_materia_prima))} M. PRIMA
                     </Text>
                   </td>
                   <td className="px-3 py-2 text-center">
                     <Text size="xs" c={"teal"} fw={800}>
-                      {formatNumber(Number(d.total))} TN
+                      S/ {formatNumber(Number(d.total))}
                     </Text>
                     <Text size="11px" mt={5} c={"yellow"} fw={600}>
-                      IGV: {formatPEN(Number(d.monto_igv))}
+                      IGV: S/ {formatNumber(Number(d.monto_igv))}
                     </Text>
                   </td>
                   <td className="px-3 py-2 text-center">
                     <Text size="xs" c={"teal"} fw={800}>
-                      {formatNumber(Number(d.neto_a_pagar))} TN
+                      S/ {formatNumber(Number(d.neto_a_pagar))}
                     </Text>
                     <Text size="xs" fw={700} c={"orange.4"}>
-                      {formatPEN(Number(d.monto_detraccion))}
+                      S/ {formatNumber(Number(d.monto_detraccion))}
                     </Text>
                   </td>
                   <td className="px-3 py-2 text-center">
@@ -305,20 +306,44 @@ export const CompraCarbonDetalle = ({
                       {/* Lapicito para editar la carga individual. Solo
                           se muestra si la cabecera y la carga lo permiten. */}
                       {puedeEditarCarga(d, detalle.cabecera) && (
-                        <Tooltip label="Editar carga" withArrow position="top">
-                          <ActionIcon
-                            variant="subtle"
-                            color="indigo"
-                            radius="xl"
-                            size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onEditarCarga?.(d);
-                            }}
+                        <>
+                          <Tooltip
+                            label="Editar carga"
+                            withArrow
+                            position="top"
                           >
-                            <PencilSquareIcon className="w-3.5 h-3.5" />
-                          </ActionIcon>
-                        </Tooltip>
+                            <ActionIcon
+                              variant="subtle"
+                              color="indigo"
+                              radius="xl"
+                              size="sm"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onEditarCarga?.(d);
+                              }}
+                            >
+                              <PencilSquareIcon className="w-3.5 h-3.5" />
+                            </ActionIcon>
+                          </Tooltip>
+                          <Tooltip
+                            label="Eliminar carga"
+                            withArrow
+                            position="top"
+                          >
+                            <ActionIcon
+                              variant="subtle"
+                              color="red"
+                              radius="xl"
+                              size="sm"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onEliminarCarga?.(d);
+                              }}
+                            >
+                              <TrashIcon className="w-3.5 h-3.5" />
+                            </ActionIcon>
+                          </Tooltip>
+                        </>
                       )}
                     </div>
                   </td>

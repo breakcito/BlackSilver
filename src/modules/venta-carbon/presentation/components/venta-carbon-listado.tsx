@@ -10,8 +10,10 @@ import {
 } from "@mantine/core";
 import {
   ArrowUturnLeftIcon,
+  PencilSquareIcon,
   PlusIcon,
   ScaleIcon,
+  TrashIcon,
 } from "@heroicons/react/24/outline";
 import type { DataTableColumn } from "mantine-datatable";
 import dayjs from "dayjs";
@@ -24,6 +26,7 @@ import type {
   CargaVentaCarbonItem,
   ComprobanteVentaCarbonItem,
   LiquidacionVentaCarbonItem,
+  PagoVentaCarbonItem,
   VentaCarbonResumen,
 } from "../../service/venta-carbon.responses";
 
@@ -81,6 +84,38 @@ interface Props {
     liquidacion: LiquidacionVentaCarbonItem,
     comprobante: ComprobanteVentaCarbonItem,
   ) => void;
+  onEditarVenta?: (venta: VentaCarbonResumen) => void;
+  onEliminarVenta?: (venta: VentaCarbonResumen) => void;
+  onEditarCarga?: (
+    venta: VentaCarbonResumen,
+    carga: CargaVentaCarbonItem,
+  ) => void;
+  onEliminarCarga?: (
+    venta: VentaCarbonResumen,
+    carga: CargaVentaCarbonItem,
+  ) => void;
+  onEliminarLiquidacion?: (
+    venta: VentaCarbonResumen,
+    liquidacion: LiquidacionVentaCarbonItem,
+  ) => void;
+  onEditarComprobante?: (
+    venta: VentaCarbonResumen,
+    comprobante: ComprobanteVentaCarbonItem,
+  ) => void;
+  onEliminarComprobante?: (
+    venta: VentaCarbonResumen,
+    comprobante: ComprobanteVentaCarbonItem,
+  ) => void;
+  onEditarPago?: (
+    venta: VentaCarbonResumen,
+    comprobante: ComprobanteVentaCarbonItem,
+    pago: PagoVentaCarbonItem,
+  ) => void;
+  onEliminarPago?: (
+    venta: VentaCarbonResumen,
+    comprobante: ComprobanteVentaCarbonItem,
+    pago: PagoVentaCarbonItem,
+  ) => void;
 }
 
 export const VentaCarbonListado = ({
@@ -97,6 +132,15 @@ export const VentaCarbonListado = ({
   onConfirmarLiquidacion,
   onRegistrarComprobante,
   onRegistrarPago,
+  onEditarVenta,
+  onEliminarVenta,
+  onEditarCarga,
+  onEliminarCarga,
+  onEliminarLiquidacion,
+  onEditarComprobante,
+  onEliminarComprobante,
+  onEditarPago,
+  onEliminarPago,
 }: Props) => {
   const columns: DataTableColumn<VentaCarbonResumen>[] = useMemo(
     () => [
@@ -291,8 +335,61 @@ export const VentaCarbonListado = ({
           </div>
         ),
       },
+      {
+        accessor: "acciones",
+        title: "Acciones",
+        textAlign: "center",
+        width: 96,
+        render: (r) => {
+          const tieneCargas = (r.cantidad_cargas ?? 0) > 0;
+          return (
+            <Group gap={4} justify="center" wrap="nowrap">
+              {onEditarVenta && (
+                <Tooltip label="Editar venta" withArrow>
+                  <ActionIcon
+                    variant="light"
+                    color="indigo"
+                    size="md"
+                    radius="md"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onEditarVenta(r);
+                    }}
+                  >
+                    <PencilSquareIcon className="w-4 h-4" />
+                  </ActionIcon>
+                </Tooltip>
+              )}
+              {onEliminarVenta && (
+                <Tooltip
+                  label={
+                    tieneCargas
+                      ? "Elimina primero las cargas registradas"
+                      : "Eliminar venta"
+                  }
+                  withArrow
+                >
+                  <ActionIcon
+                    variant="light"
+                    color="red"
+                    size="md"
+                    radius="md"
+                    disabled={tieneCargas}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onEliminarVenta(r);
+                    }}
+                  >
+                    <TrashIcon className="w-4 h-4" />
+                  </ActionIcon>
+                </Tooltip>
+              )}
+            </Group>
+          );
+        },
+      },
     ],
-    [onDespacharCargas, onLiquidar],
+    [onDespacharCargas, onLiquidar, onEditarVenta, onEliminarVenta],
   );
 
   /**
@@ -342,6 +439,13 @@ export const VentaCarbonListado = ({
                 onConfirmarLiquidacion={onConfirmarLiquidacion}
                 onRegistrarComprobante={onRegistrarComprobante}
                 onRegistrarPago={onRegistrarPago}
+                onEditarCarga={onEditarCarga}
+                onEliminarCarga={onEliminarCarga}
+                onEliminarLiquidacion={onEliminarLiquidacion}
+                onEditarComprobante={onEditarComprobante}
+                onEliminarComprobante={onEliminarComprobante}
+                onEditarPago={onEditarPago}
+                onEliminarPago={onEliminarPago}
               />
             </div>
           ),

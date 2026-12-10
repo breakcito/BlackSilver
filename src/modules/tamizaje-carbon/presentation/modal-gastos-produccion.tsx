@@ -22,7 +22,9 @@ import dayjs from "dayjs";
 import {
   CheckCircleIcon,
   ChevronDownIcon,
+  PencilSquareIcon,
   PlusIcon,
+  TrashIcon,
   XMarkIcon,
 } from "@heroicons/react/24/outline";
 
@@ -146,6 +148,14 @@ export const ModalGastosProduccion = ({
   );
   const [guardandoPago, setGuardandoPago] = useState(false);
 
+  // Edición y eliminación de gastos de producción
+  const [gastoEditando, setGastoEditando] = useState<GastoZarandeoItem | null>(
+    null,
+  );
+  const [gastoAEliminar, setGastoAEliminar] =
+    useState<GastoZarandeoItem | null>(null);
+  const [eliminandoGasto, setEliminandoGasto] = useState(false);
+
   const cargarGastos = useCallback(async () => {
     if (!idGrupo) {
       setGastos([]);
@@ -165,6 +175,7 @@ export const ModalGastosProduccion = ({
 
   // Estado inicial del formulario al abrir el modal.
   const resetFormulario = useCallback(() => {
+    setGastoEditando(null);
     setGasto(TipoGastoZarandeo.Pala);
     setOtroGasto("");
     setIdProveedor(null);
@@ -174,6 +185,53 @@ export const ModalGastosProduccion = ({
     setCantidad(0);
     setPrecioUnitario(0);
   }, []);
+
+  const handleEditarGasto = (g: GastoZarandeoItem) => {
+    setGastoEditando(g);
+    setGasto((g.gasto as TipoGastoZarandeo) || TipoGastoZarandeo.Pala);
+    setOtroGasto(g.otro_gasto ?? "");
+    setIdProveedor(g.id_proveedor ? String(g.id_proveedor) : null);
+    setDescripcion(g.descripcion ?? "");
+    setNumeroReporte(g.numero_reporte ?? "");
+    setFecha(g.fecha ? dayjs(g.fecha).toDate() : new Date());
+    setCantidad(Number(g.cantidad) || 0);
+    setPrecioUnitario(Number(g.precio_unitario) || 0);
+    setFormAbierto(true);
+  };
+
+  const handleConfirmarEliminarGasto = async () => {
+    if (!gastoAEliminar) return;
+    setEliminandoGasto(true);
+    try {
+      const resp = await TamizajeCarbonService.eliminarGasto(
+        gastoAEliminar.id_gasto_produccion_carbon,
+      );
+      if (resp.success) {
+        notifySuccess(resp.message || "Gasto eliminado");
+        setGastos((prev) =>
+          prev.filter(
+            (g) =>
+              g.id_gasto_produccion_carbon !==
+              gastoAEliminar.id_gasto_produccion_carbon,
+          ),
+        );
+        if (
+          gastoEditando?.id_gasto_produccion_carbon ===
+          gastoAEliminar.id_gasto_produccion_carbon
+        ) {
+          resetFormulario();
+        }
+        setGastoAEliminar(null);
+      } else {
+        notifyError(resp.message || "No se pudo eliminar el gasto");
+      }
+    } catch (err) {
+      console.error(err);
+      notifyError("Ocurrió un error al eliminar el gasto");
+    } finally {
+      setEliminandoGasto(false);
+    }
+  };
 
   useEffect(() => {
     if (!opened) return;
@@ -355,6 +413,40 @@ export const ModalGastosProduccion = ({
         }
         idGrupoGastos = Number(creado.data);
         setIdGrupo(idGrupoGastos);
+      }
+
+      if (gastoEditando) {
+        const resp = await TamizajeCarbonService.actualizarGasto(
+          gastoEditando.id_gasto_produccion_carbon,
+          {
+            gasto,
+            otro_gasto:
+              gasto === TipoGastoZarandeo.Otro ? otroGasto.trim() : null,
+            id_proveedor: idProveedor ? Number(idProveedor) : null,
+            descripcion: descripcion.trim() || null,
+            fecha: dayjs(fecha).format("YYYY-MM-DD"),
+            numero_reporte: numeroReporte.trim() || null,
+            cantidad: Number(cantidad) || 0,
+            precio_unitario: Number(precioUnitario) || 0,
+          },
+        );
+
+        if (resp.success && resp.data) {
+          notifySuccess("Gasto de producción actualizado");
+          setGastos((prev) =>
+            prev.map((item) =>
+              item.id_gasto_produccion_carbon ===
+              gastoEditando.id_gasto_produccion_carbon
+                ? resp.data
+                : item,
+            ),
+          );
+          resetFormulario();
+          setFormAbierto(false);
+        } else {
+          notifyError(resp.message || "No se pudo actualizar el gasto");
+        }
+        return;
       }
 
       const resp = await TamizajeCarbonService.registrarGasto({
@@ -600,11 +692,17 @@ export const ModalGastosProduccion = ({
                 color="indigo"
                 onClick={handleSubmit}
                 loading={submitting}
-                leftSection={<PlusIcon className="w-4 h-4" />}
+                leftSection={
+                  gastoEditando ? (
+                    <PencilSquareIcon className="w-4 h-4" />
+                  ) : (
+                    <PlusIcon className="w-4 h-4" />
+                  )
+                }
                 radius="lg"
                 size="xs"
               >
-                Registrar gasto
+                {gastoEditando ? "Guardar cambios" : "Registrar gasto"}
               </Button>
             </Group>
           </Collapse>
@@ -688,6 +786,13 @@ export const ModalGastosProduccion = ({
                       w={155}
                     >
                       Condición
+                    </Table.Th>
+                    <Table.Th
+                      ta="center"
+                      className="text-zinc-400 text-xs font-semibold"
+                      w={84}
+                    >
+                      Acciones
                     </Table.Th>
                   </Table.Tr>
                 </Table.Thead>
@@ -807,6 +912,32 @@ export const ModalGastosProduccion = ({
                           )}
                         </Stack>
                       </Table.Td>
+                      <Table.Td ta={"center"}>
+                        <Group gap={4} justify="center" wrap="nowrap">
+                          <Tooltip label="Editar gasto" withArrow>
+                            <ActionIcon
+                              variant="light"
+                              color="indigo"
+                              size="md"
+                              radius="md"
+                              onClick={() => handleEditarGasto(g)}
+                            >
+                              <PencilSquareIcon className="w-4 h-4" />
+                            </ActionIcon>
+                          </Tooltip>
+                          <Tooltip label="Eliminar gasto" withArrow>
+                            <ActionIcon
+                              variant="light"
+                              color="red"
+                              size="md"
+                              radius="md"
+                              onClick={() => setGastoAEliminar(g)}
+                            >
+                              <TrashIcon className="w-4 h-4" />
+                            </ActionIcon>
+                          </Tooltip>
+                        </Group>
+                      </Table.Td>
                     </Table.Tr>
                   ))}
                 </Table.Tbody>
@@ -911,6 +1042,59 @@ export const ModalGastosProduccion = ({
           onCancel={() => setOpenNuevoProveedor(false)}
         />
       </ModalEstandar>
+      {/* Modal: confirmar eliminación de gasto */}
+      <Modal
+        opened={gastoAEliminar !== null}
+        onClose={() => !eliminandoGasto && setGastoAEliminar(null)}
+        centered
+        radius="xl"
+        withCloseButton={false}
+        size="sm"
+        overlayProps={{ backgroundOpacity: 0.55, blur: 3 }}
+        classNames={{
+          content: "bg-zinc-950 border border-white/10 shadow-2xl shadow-black",
+        }}
+      >
+        <Stack gap="md" align="center" className="p-6">
+          <Badge color="red" variant="light" size="lg" radius="xl">
+            <TrashIcon className="w-5 h-5" />
+          </Badge>
+          <Text fw={800} size="md" c="white" ta="center">
+            Eliminar gasto de producción
+          </Text>
+          <Text size="xs" c="zinc.4" ta="center">
+            ¿Eliminar el gasto{" "}
+            <Text component="span" fw={700} c="white">
+              {gastoAEliminar?.gasto} (S/{" "}
+              {formatNumber(Number(gastoAEliminar?.total ?? 0))})
+            </Text>
+            ? Esta acción no se puede deshacer.
+          </Text>
+          <Group justify="center" gap="sm" mt="xs" w="100%">
+            <Button
+              variant="subtle"
+              color="gray"
+              radius="xl"
+              onClick={() => setGastoAEliminar(null)}
+              disabled={eliminandoGasto}
+              fullWidth
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="filled"
+              color="red"
+              radius="xl"
+              loading={eliminandoGasto}
+              onClick={handleConfirmarEliminarGasto}
+              fullWidth
+              leftSection={<TrashIcon className="w-4 h-4" />}
+            >
+              Sí, eliminar
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
     </ModalEstandar>
   );
 };

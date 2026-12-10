@@ -19,7 +19,7 @@ import {
   LockClosedIcon,
   PlusIcon,
   PencilSquareIcon,
-  TruckIcon,
+  TrashIcon,
   XCircleIcon,
 } from "@heroicons/react/24/outline";
 import { DataTableEstandar } from "../../../../presentation/utils/datatable-estandar";
@@ -171,6 +171,14 @@ export const CompraCarbonListado = ({
     correlativo: string;
   } | null>(null);
   const [loadingCerrar, setLoadingCerrar] = useState(false);
+  const [openEliminarModal, setOpenEliminarModal] = useState<{
+    id: number;
+    correlativo: string;
+  } | null>(null);
+  const [loadingEliminar, setLoadingEliminar] = useState(false);
+  const [openEliminarCargaModal, setOpenEliminarCargaModal] =
+    useState<CargaCompraCarbonItem | null>(null);
+  const [loadingEliminarCarga, setLoadingEliminarCarga] = useState(false);
   /**
    * Compras desplegadas (filas abiertas). Se controla de forma explicita para
    * que solo haya una abierta a la vez y para poder autodesplegar la mas
@@ -828,144 +836,180 @@ export const CompraCarbonListado = ({
             : typeof r.log_cambios === "string" && r.log_cambios !== "[]");
 
         return (
-          <Group gap={6} justify="center" wrap="nowrap">
-            {/* 0. Editar cabecera (mientras no este pagada / cerrada / anulada) */}
-            {puedeEditarCabecera && (
-              <Tooltip label="Editar orden de compra" withArrow position="top">
-                <ActionIcon
-                  variant="light"
-                  color="indigo"
-                  radius="xl"
-                  size="md"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onEditarCabecera?.(r);
-                  }}
+          <Stack gap={6}>
+            <Group justify="center">
+              {/* 0. Editar cabecera (mientras no este pagada / cerrada / anulada) */}
+              {puedeEditarCabecera && (
+                <Tooltip
+                  label="Editar orden de compra"
+                  withArrow
+                  position="top"
                 >
-                  <PencilSquareIcon className="w-4 h-4" />
-                </ActionIcon>
-              </Tooltip>
-            )}
-            {/* 2. Liquidación y Pagos */}
-            {puedeLiquidar && (
-              <Tooltip label="Liquidación y Pagos" withArrow position="top">
-                <ActionIcon
-                  variant="filled"
-                  color="teal"
-                  radius="xl"
-                  size="md"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setModalLiquidacion(r);
-                  }}
-                >
-                  <BanknotesIcon className="w-4 h-4 text-white" />
-                </ActionIcon>
-              </Tooltip>
-            )}
+                  <ActionIcon
+                    variant="light"
+                    color="yellow"
+                    radius="xl"
+                    size="md"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onEditarCabecera?.(r);
+                    }}
+                  >
+                    <PencilSquareIcon className="w-4 h-4" />
+                  </ActionIcon>
+                </Tooltip>
+              )}
+              {/* 2. Liquidación y Pagos */}
+              {puedeLiquidar && (
+                <Tooltip label="Liquidación y Pagos" withArrow position="top">
+                  <ActionIcon
+                    variant="filled"
+                    color="teal"
+                    radius="xl"
+                    size="md"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setModalLiquidacion(r);
+                    }}
+                  >
+                    <BanknotesIcon className="w-4 h-4 text-white" />
+                  </ActionIcon>
+                </Tooltip>
+              )}
 
-            {/* Exportar Liquidación (Excel) */}
-            {totalCargas > 0 && (
-              <Tooltip label="Exportar Liquidación" withArrow position="top">
-                <ActionIcon
-                  variant="light"
-                  color="teal"
-                  radius="xl"
-                  size="md"
-                  loading={exportingId === r.id_compra_carbon}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleExportarExcel(r);
-                  }}
-                >
-                  <ArrowDownTrayIcon className="w-4 h-4" />
-                </ActionIcon>
-              </Tooltip>
-            )}
-
-            {/* Exportar Liquidación de Fletes (solo si hay cargas con flete) */}
-            {(r.cantidad_cargas_con_flete ?? 0) > 0 && (
-              <Tooltip
-                label="Exportar Liquidación de Fletes"
-                withArrow
-                position="top"
-              >
-                <ActionIcon
-                  variant="light"
-                  color="blue"
-                  radius="xl"
-                  size="md"
-                  loading={exportingFleteId === r.id_compra_carbon}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleExportarFleteExcel(r);
-                  }}
-                >
-                  <TruckIcon className="w-4 h-4" />
-                </ActionIcon>
-              </Tooltip>
-            )}
-
-            {/* 4. PDF (Cotización preliminar) */}
-            <Tooltip label="Ver documento (PDF)" withArrow position="top">
-              <ActionIcon
-                variant="light"
-                color="indigo"
-                radius="xl"
-                size="md"
-                loading={isPrinting}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handlePrint(r);
-                }}
-              >
-                <DocumentArrowDownIcon className="w-4 h-4" />
-              </ActionIcon>
-            </Tooltip>
-
-            {/* 5. Historial de cambios (oculto por ahora: no se muestra el
-                boton. Para volver a habilitarlo, cambia el flag a true). */}
-            {MOSTRAR_HISTORIAL_CAMBIOS && tieneCambios && (
-              <Tooltip label="Historial de cambios" withArrow position="top">
-                <ActionIcon
-                  variant="light"
-                  color="gray"
-                  radius="xl"
-                  size="md"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setModalHistorial({
-                      correlativo: r.correlativo,
-                      log: r.log_cambios,
-                    });
-                  }}
-                >
-                  <ClockIcon className="w-4 h-4" />
-                </ActionIcon>
-              </Tooltip>
-            )}
-
-            {/* 6. Anular */}
-            {puedeAnular && (
-              <Tooltip label="Anular orden preliminar" withArrow position="top">
+              {/* 4. PDF (Cotización preliminar) */}
+              <Tooltip label="Ver documento (PDF)" withArrow position="top">
                 <ActionIcon
                   variant="light"
                   color="red"
                   radius="xl"
                   size="md"
+                  loading={isPrinting}
                   onClick={(e) => {
                     e.stopPropagation();
-                    setOpenAnularModal({
-                      id: r.id_compra_carbon,
-                      correlativo: r.correlativo,
-                    });
+                    handlePrint(r);
                   }}
                 >
-                  <XCircleIcon className="w-4 h-4" />
+                  <DocumentArrowDownIcon className="w-4 h-4" />
                 </ActionIcon>
               </Tooltip>
-            )}
-          </Group>
+
+              {/* 6. Anular */}
+              {puedeAnular && (
+                <Tooltip
+                  label="Anular orden preliminar"
+                  withArrow
+                  position="top"
+                >
+                  <ActionIcon
+                    variant="light"
+                    color="red"
+                    radius="xl"
+                    size="md"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setOpenAnularModal({
+                        id: r.id_compra_carbon,
+                        correlativo: r.correlativo,
+                      });
+                    }}
+                  >
+                    <XCircleIcon className="w-4 h-4" />
+                  </ActionIcon>
+                </Tooltip>
+              )}
+
+              {/* 7. Eliminar compra (solo si no tiene cargas registradas) */}
+              {totalCargas === 0 && (
+                <Tooltip label="Eliminar compra" withArrow position="top">
+                  <ActionIcon
+                    variant="light"
+                    color="red"
+                    radius="xl"
+                    size="md"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setOpenEliminarModal({
+                        id: r.id_compra_carbon,
+                        correlativo: r.correlativo,
+                      });
+                    }}
+                  >
+                    <TrashIcon className="w-4 h-4" />
+                  </ActionIcon>
+                </Tooltip>
+              )}
+              {/* 5. Historial de cambios (oculto por ahora: no se muestra el
+                boton. Para volver a habilitarlo, cambia el flag a true). */}
+              {MOSTRAR_HISTORIAL_CAMBIOS && tieneCambios && (
+                <Tooltip label="Historial de cambios" withArrow position="top">
+                  <ActionIcon
+                    variant="light"
+                    color="gray"
+                    radius="xl"
+                    size="md"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setModalHistorial({
+                        correlativo: r.correlativo,
+                        log: r.log_cambios,
+                      });
+                    }}
+                  >
+                    <ClockIcon className="w-4 h-4" />
+                  </ActionIcon>
+                </Tooltip>
+              )}
+            </Group>
+
+            <Group justify="center">
+              {/* Exportar Liquidación (Excel)  arrow-turn-left-down*/}
+              {totalCargas > 0 && (
+                <Tooltip
+                  label="Exportar Liquidación de Carbón"
+                  withArrow
+                  position="top"
+                >
+                  <ActionIcon
+                    variant="light"
+                    color="teal"
+                    radius="xl"
+                    size="md"
+                    loading={exportingId === r.id_compra_carbon}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleExportarExcel(r);
+                    }}
+                  >
+                    <ArrowDownTrayIcon className="w-4 h-4" />
+                  </ActionIcon>
+                </Tooltip>
+              )}
+
+              {/* Exportar Liquidación de Fletes (solo si hay cargas con flete) */}
+              {(r.cantidad_cargas_con_flete ?? 0) > 0 && (
+                <Tooltip
+                  label="Exportar Liquidación de Fletes"
+                  withArrow
+                  position="top"
+                >
+                  <ActionIcon
+                    variant="light"
+                    color="grape"
+                    radius="xl"
+                    size="md"
+                    loading={exportingFleteId === r.id_compra_carbon}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleExportarFleteExcel(r);
+                    }}
+                  >
+                    <ArrowDownTrayIcon className="w-4 h-4" />
+                  </ActionIcon>
+                </Tooltip>
+              )}
+            </Group>
+          </Stack>
         );
       },
     },
@@ -1009,6 +1053,7 @@ export const CompraCarbonListado = ({
                 detalle={detalles[record.id_compra_carbon] ?? null}
                 loading={detalleCargando === record.id_compra_carbon}
                 onEditarCarga={onEditarCarga}
+                onEliminarCarga={(carga) => setOpenEliminarCargaModal(carga)}
               />
             </div>
           ),
@@ -1207,6 +1252,165 @@ export const CompraCarbonListado = ({
               leftSection={<LockClosedIcon className="w-4 h-4" />}
             >
               Sí, cerrar orden
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+
+      {/* Modal de confirmacion de eliminacion de compra */}
+      <Modal
+        opened={openEliminarModal !== null}
+        onClose={() => !loadingEliminar && setOpenEliminarModal(null)}
+        centered
+        radius="xl"
+        withCloseButton={false}
+        size="md"
+        overlayProps={{ backgroundOpacity: 0.55, blur: 3 }}
+        classNames={{
+          content: "bg-zinc-950 border border-white/10 shadow-2xl shadow-black",
+        }}
+      >
+        <Stack gap="md" align="center" className="p-6">
+          <Badge color="red" variant="light" size="lg" radius="xl">
+            <TrashIcon className="w-5 h-5" />
+          </Badge>
+          <Text fw={800} size="lg" c="white" ta="center">
+            Eliminar compra {openEliminarModal?.correlativo}
+          </Text>
+          <Text size="sm" c="zinc.4" ta="center">
+            Esta acción eliminará permanentemente la orden de compra{" "}
+            <Text component="span" fw={700} c="red.4">
+              {openEliminarModal?.correlativo}
+            </Text>
+            . No se puede deshacer.
+          </Text>
+          <Group justify="center" gap="sm" mt="xs" w="100%">
+            <Button
+              variant="subtle"
+              color="gray"
+              radius="xl"
+              onClick={() => setOpenEliminarModal(null)}
+              disabled={loadingEliminar}
+              fullWidth
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="filled"
+              color="red"
+              radius="xl"
+              loading={loadingEliminar}
+              onClick={async () => {
+                if (!openEliminarModal) return;
+                setLoadingEliminar(true);
+                try {
+                  const res = await CompraCarbonService.eliminarCompra(
+                    openEliminarModal.id,
+                  );
+                  if (res.success) {
+                    notifySuccess(res.message || "Compra eliminada");
+                    setOpenEliminarModal(null);
+                    onRefresh?.();
+                  } else {
+                    notifyError(res.message || "No se pudo eliminar la compra");
+                  }
+                } catch (err: unknown) {
+                  notifyError(
+                    err instanceof Error
+                      ? err.message
+                      : "Error al eliminar la compra",
+                  );
+                } finally {
+                  setLoadingEliminar(false);
+                }
+              }}
+              fullWidth
+              leftSection={<TrashIcon className="w-4 h-4" />}
+            >
+              Sí, eliminar compra
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+
+      {/* Modal de confirmacion de eliminacion de carga */}
+      <Modal
+        opened={openEliminarCargaModal !== null}
+        onClose={() => !loadingEliminarCarga && setOpenEliminarCargaModal(null)}
+        centered
+        radius="xl"
+        withCloseButton={false}
+        size="md"
+        overlayProps={{ backgroundOpacity: 0.55, blur: 3 }}
+        classNames={{
+          content: "bg-zinc-950 border border-white/10 shadow-2xl shadow-black",
+        }}
+      >
+        <Stack gap="md" align="center" className="p-6">
+          <Badge color="red" variant="light" size="lg" radius="xl">
+            <TrashIcon className="w-5 h-5" />
+          </Badge>
+          <Text fw={800} size="lg" c="white" ta="center">
+            Eliminar carga ({openEliminarCargaModal?.placa || "Sin placa"})
+          </Text>
+          <Text size="sm" c="zinc.4" ta="center">
+            Se eliminará esta carga de{" "}
+            <Text component="span" fw={700} c="white">
+              {formatNumber(Number(openEliminarCargaModal?.cantidad || 0), 2)}{" "}
+              TN
+            </Text>
+            , su registro en el kardex de carbón y se descontará del stock
+            actual.
+          </Text>
+          <Group justify="center" gap="sm" mt="xs" w="100%">
+            <Button
+              variant="subtle"
+              color="gray"
+              radius="xl"
+              onClick={() => setOpenEliminarCargaModal(null)}
+              disabled={loadingEliminarCarga}
+              fullWidth
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="filled"
+              color="red"
+              radius="xl"
+              loading={loadingEliminarCarga}
+              onClick={async () => {
+                if (!openEliminarCargaModal) return;
+                setLoadingEliminarCarga(true);
+                try {
+                  const res = await CompraCarbonService.eliminarCarga(
+                    openEliminarCargaModal.id_compra_carbon,
+                    openEliminarCargaModal.id_carga_compra_carbon,
+                  );
+                  if (res.success && res.data) {
+                    notifySuccess(res.message || "Carga eliminada");
+                    setDetalles((prev) => ({
+                      ...prev,
+                      [openEliminarCargaModal.id_compra_carbon]: res.data!,
+                    }));
+                    setOpenEliminarCargaModal(null);
+                    onRefresh?.();
+                  } else {
+                    notifyError(res.message || "No se pudo eliminar la carga");
+                  }
+                } catch (err: unknown) {
+                  notifyError(
+                    err instanceof Error
+                      ? err.message
+                      : "Error al eliminar la carga",
+                  );
+                } finally {
+                  setLoadingEliminarCarga(false);
+                }
+              }}
+              fullWidth
+              leftSection={<TrashIcon className="w-4 h-4" />}
+            >
+              Sí, eliminar carga
             </Button>
           </Group>
         </Stack>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, useMemo, useRef } from "react";
 import {
+  ActionIcon,
   Badge,
   Button,
   Group,
@@ -9,8 +10,16 @@ import {
   Stack,
   Tabs,
   Text,
+  Tooltip,
 } from "@mantine/core";
-import { IconCoin, IconLock, IconPlus, IconReceipt } from "@tabler/icons-react";
+import {
+  IconCoin,
+  IconEdit,
+  IconLock,
+  IconPlus,
+  IconReceipt,
+  IconTrash,
+} from "@tabler/icons-react";
 import dayjs from "dayjs";
 
 import { useNotify } from "../../../hooks/useNotify";
@@ -32,6 +41,11 @@ import { ModalComprobanteProveedor } from "./components/modal-comprobante-provee
 import { ModalPagoProveedor } from "./components/modal-pago-proveedor";
 import { ModalComprobanteTransporte } from "./components/modal-comprobante-transporte";
 import { ModalPagoTransporte } from "./components/modal-pago-transporte";
+import { ModalEditarComprobanteCompra } from "./components/modal-editar-comprobante-compra";
+import {
+  ModalEditarPagoCompra,
+  type PagoCompraEditable,
+} from "./components/modal-editar-pago-compra";
 
 interface Props {
   idCompraCarbon: number;
@@ -65,6 +79,73 @@ export const ModalLiquidacionPagos = ({
   // Cierre de orden
   const [openConfirmCerrar, setOpenConfirmCerrar] = useState(false);
   const [loadingCerrar, setLoadingCerrar] = useState(false);
+
+  // Edición y eliminación de comprobantes y pagos
+  const [comprobanteAEditar, setComprobanteAEditar] = useState<{
+    tipo: "proveedor" | "transporte";
+    id: number;
+    codigo: string;
+    fechaEmision: string;
+    observacion: string | null;
+  } | null>(null);
+  const [pagoAEditar, setPagoAEditar] = useState<PagoCompraEditable | null>(
+    null,
+  );
+  const [itemAEliminar, setItemAEliminar] = useState<{
+    tipo: "comprobante_prov" | "comprobante_trans" | "pago_prov" | "pago_trans";
+    id: number;
+    titulo: string;
+    descripcion: string;
+  } | null>(null);
+  const [loadingEliminar, setLoadingEliminar] = useState(false);
+
+  const handleDetalleMutado = (nuevoDetalle: CompraCarbonDetalleResponse) => {
+    huboCambiosRef.current = true;
+    setDetalle(nuevoDetalle);
+  };
+
+  const handleConfirmarEliminar = async () => {
+    if (!itemAEliminar) return;
+    setLoadingEliminar(true);
+    try {
+      let res;
+      if (itemAEliminar.tipo === "comprobante_prov") {
+        res = await CompraCarbonService.eliminarComprobanteProveedor(
+          idCompraCarbon,
+          itemAEliminar.id,
+        );
+      } else if (itemAEliminar.tipo === "comprobante_trans") {
+        res = await CompraCarbonService.eliminarComprobanteTransporte(
+          idCompraCarbon,
+          itemAEliminar.id,
+        );
+      } else if (itemAEliminar.tipo === "pago_prov") {
+        res = await CompraCarbonService.eliminarPagoProveedor(
+          idCompraCarbon,
+          itemAEliminar.id,
+        );
+      } else {
+        res = await CompraCarbonService.eliminarPagoTransporte(
+          idCompraCarbon,
+          itemAEliminar.id,
+        );
+      }
+
+      if (res.success && res.data) {
+        notifySuccess(res.message || "Registro eliminado correctamente");
+        handleDetalleMutado(res.data);
+        setItemAEliminar(null);
+      } else {
+        notifyError(res.message || "No se pudo eliminar el registro");
+      }
+    } catch (err: unknown) {
+      notifyError(
+        err instanceof Error ? err.message : "Error al eliminar el registro",
+      );
+    } finally {
+      setLoadingEliminar(false);
+    }
+  };
 
   // Carga de la información de la compra
   const cargarDetalle = useCallback(
@@ -452,22 +533,74 @@ export const ModalLiquidacionPagos = ({
                             </Text>
                           </div>
 
-                          {cmp.estado !== "Pagado" && (
-                            <Button
-                              size="xs"
-                              radius="lg"
-                              color="indigo"
-                              variant="light"
-                              leftSection={<IconCoin size={15} />}
-                              onClick={() =>
-                                setModalPagoProv({
-                                  comprobante: cmp,
-                                })
-                              }
-                            >
-                              Registrar Pago
-                            </Button>
-                          )}
+                          <Group gap="xs" wrap="nowrap">
+                            {cmp.estado !== "Pagado" && !estaCerrada && (
+                              <Button
+                                size="xs"
+                                radius="lg"
+                                color="indigo"
+                                variant="light"
+                                leftSection={<IconCoin size={15} />}
+                                onClick={() =>
+                                  setModalPagoProv({
+                                    comprobante: cmp,
+                                  })
+                                }
+                              >
+                                Registrar Pago
+                              </Button>
+                            )}
+                            {!estaCerrada && (
+                              <>
+                                <Tooltip label="Editar comprobante" withArrow>
+                                  <ActionIcon
+                                    variant="light"
+                                    color="indigo"
+                                    radius="xl"
+                                    size="md"
+                                    onClick={() =>
+                                      setComprobanteAEditar({
+                                        tipo: "proveedor",
+                                        id: cmp.id_comprobante_compra_carbon,
+                                        codigo: cmp.codigo_comprobante,
+                                        fechaEmision: cmp.fecha_emision,
+                                        observacion: cmp.observacion ?? null,
+                                      })
+                                    }
+                                  >
+                                    <IconEdit size={16} />
+                                  </ActionIcon>
+                                </Tooltip>
+                                <Tooltip
+                                  label={
+                                    (cmp.pagos?.length ?? 0) > 0
+                                      ? "Elimina primero los pagos registrados"
+                                      : "Eliminar comprobante"
+                                  }
+                                  withArrow
+                                >
+                                  <ActionIcon
+                                    variant="light"
+                                    color="red"
+                                    radius="xl"
+                                    size="md"
+                                    disabled={(cmp.pagos?.length ?? 0) > 0}
+                                    onClick={() =>
+                                      setItemAEliminar({
+                                        tipo: "comprobante_prov",
+                                        id: cmp.id_comprobante_compra_carbon,
+                                        titulo: `Eliminar factura ${cmp.codigo_comprobante}`,
+                                        descripcion:
+                                          "Se desvincularán las cargas asociadas y se restituirán al saldo los anticipos aplicados a este comprobante.",
+                                      })
+                                    }
+                                  >
+                                    <IconTrash size={16} />
+                                  </ActionIcon>
+                                </Tooltip>
+                              </>
+                            )}
+                          </Group>
                         </Group>
 
                         <SimpleGrid
@@ -740,14 +873,79 @@ export const ModalLiquidacionPagos = ({
                                           </Badge>
                                         )}
                                       </Group>
-                                      <Text
-                                        size="sm"
-                                        fw={700}
-                                        c="white"
-                                        className="shrink-0 whitespace-nowrap"
-                                      >
-                                        S/ {formatNumber(p.monto_pagado)}
-                                      </Text>
+                                      <Group gap={4} wrap="nowrap">
+                                        <Text
+                                          size="sm"
+                                          fw={700}
+                                          c="white"
+                                          className="shrink-0 whitespace-nowrap"
+                                        >
+                                          S/ {formatNumber(p.monto_pagado)}
+                                        </Text>
+                                        {!estaCerrada && (
+                                          <>
+                                            <Tooltip label="Editar pago" withArrow>
+                                              <ActionIcon
+                                                variant="subtle"
+                                                color="indigo"
+                                                radius="xl"
+                                                size="sm"
+                                                onClick={() =>
+                                                  setPagoAEditar({
+                                                    tipo: "proveedor",
+                                                    idPago: p.id_pago_compra_carbon,
+                                                    esPagoDirecto: false,
+                                                    permiteDetraccion:
+                                                      Number(
+                                                        cabecera.porcentaje_detraccion,
+                                                      ) > 0,
+                                                    medioPago: p.medio_pago,
+                                                    idCuentaEmpresa:
+                                                      p.id_cuenta_bancaria_empresa ??
+                                                      null,
+                                                    idCuentaDestino:
+                                                      p.id_cuenta_bancaria_proveedor ??
+                                                      null,
+                                                    numeroOperacion:
+                                                      p.numero_operacion ?? null,
+                                                    fechaHoraPago:
+                                                      p.fecha_hora_pago,
+                                                    esParaDetraccion: Boolean(
+                                                      p.es_para_detraccion,
+                                                    ),
+                                                    montoPagado: Number(
+                                                      p.monto_pagado,
+                                                    ),
+                                                    observacion:
+                                                      p.observacion ?? null,
+                                                  })
+                                                }
+                                              >
+                                                <IconEdit size={14} />
+                                              </ActionIcon>
+                                            </Tooltip>
+                                            <Tooltip label="Eliminar pago" withArrow>
+                                              <ActionIcon
+                                                variant="subtle"
+                                                color="red"
+                                                radius="xl"
+                                                size="sm"
+                                                onClick={() =>
+                                                  setItemAEliminar({
+                                                    tipo: "pago_prov",
+                                                    id: p.id_pago_compra_carbon,
+                                                    titulo: `Eliminar pago de S/ ${formatNumber(p.monto_pagado)}`,
+                                                    descripcion:
+                                                      "Se recalculará el avance de pago y el estado del comprobante y sus cargas.",
+                                                  })
+                                                }
+                                              >
+                                                <IconTrash size={14} />
+                                              </ActionIcon>
+                                            </Tooltip>
+                                          </>
+                                        )}
+                                      </Group>
                                     </Group>
 
                                     <Text
@@ -853,9 +1051,64 @@ export const ModalLiquidacionPagos = ({
                               {p.proveedor_banco || "Efectivo"}
                             </Text>
                           </div>
-                          <Text size="md" fw={800} c="teal">
-                            S/ {formatNumber(p.monto_pagado)}
-                          </Text>
+                          <Group gap="xs" wrap="nowrap">
+                            <Text size="md" fw={800} c="teal">
+                              S/ {formatNumber(p.monto_pagado)}
+                            </Text>
+                            {!estaCerrada && (
+                              <>
+                                <Tooltip label="Editar pago directo" withArrow>
+                                  <ActionIcon
+                                    variant="light"
+                                    color="indigo"
+                                    radius="xl"
+                                    size="md"
+                                    onClick={() =>
+                                      setPagoAEditar({
+                                        tipo: "proveedor",
+                                        idPago: p.id_pago_compra_carbon,
+                                        esPagoDirecto: true,
+                                        permiteDetraccion: false,
+                                        medioPago: p.medio_pago,
+                                        idCuentaEmpresa:
+                                          p.id_cuenta_bancaria_empresa ?? null,
+                                        idCuentaDestino:
+                                          p.id_cuenta_bancaria_proveedor ??
+                                          null,
+                                        numeroOperacion:
+                                          p.numero_operacion ?? null,
+                                        fechaHoraPago: p.fecha_hora_pago,
+                                        esParaDetraccion: false,
+                                        montoPagado: Number(p.monto_pagado),
+                                        observacion: p.observacion ?? null,
+                                      })
+                                    }
+                                  >
+                                    <IconEdit size={16} />
+                                  </ActionIcon>
+                                </Tooltip>
+                                <Tooltip label="Eliminar pago directo" withArrow>
+                                  <ActionIcon
+                                    variant="light"
+                                    color="red"
+                                    radius="xl"
+                                    size="md"
+                                    onClick={() =>
+                                      setItemAEliminar({
+                                        tipo: "pago_prov",
+                                        id: p.id_pago_compra_carbon,
+                                        titulo: `Eliminar pago directo de S/ ${formatNumber(p.monto_pagado)}`,
+                                        descripcion:
+                                          "Se restituirán los anticipos aplicados y las cargas volverán a estado En Liquidación.",
+                                      })
+                                    }
+                                  >
+                                    <IconTrash size={16} />
+                                  </ActionIcon>
+                                </Tooltip>
+                              </>
+                            )}
+                          </Group>
                         </Group>
 
                         {/* Cargas que abarca este Pago Directo */}
@@ -1035,22 +1288,77 @@ export const ModalLiquidacionPagos = ({
                           </Text>
                         </div>
 
-                        {ct.estado !== "Pagado" && (
-                          <Button
-                            size="xs"
-                            radius="lg"
-                            color="indigo"
-                            variant="light"
-                            leftSection={<IconCoin size={15} />}
-                            onClick={() =>
-                              setModalPagoTrans({
-                                comprobante: ct,
-                              })
-                            }
-                          >
-                            Registrar Pago
-                          </Button>
-                        )}
+                        <Group gap="xs" wrap="nowrap">
+                          {ct.estado !== "Pagado" && !estaCerrada && (
+                            <Button
+                              size="xs"
+                              radius="lg"
+                              color="indigo"
+                              variant="light"
+                              leftSection={<IconCoin size={15} />}
+                              onClick={() =>
+                                setModalPagoTrans({
+                                  comprobante: ct,
+                                })
+                              }
+                            >
+                              Registrar Pago
+                            </Button>
+                          )}
+                          {!estaCerrada && (
+                            <>
+                              <Tooltip
+                                label="Editar factura de transporte"
+                                withArrow
+                              >
+                                <ActionIcon
+                                  variant="light"
+                                  color="indigo"
+                                  radius="xl"
+                                  size="md"
+                                  onClick={() =>
+                                    setComprobanteAEditar({
+                                      tipo: "transporte",
+                                      id: ct.id_comprobante_transporte_carbon,
+                                      codigo: ct.codigo_comprobante,
+                                      fechaEmision: ct.fecha_emision,
+                                      observacion: ct.observacion ?? null,
+                                    })
+                                  }
+                                >
+                                  <IconEdit size={16} />
+                                </ActionIcon>
+                              </Tooltip>
+                              <Tooltip
+                                label={
+                                  (ct.pagos?.length ?? 0) > 0
+                                    ? "Elimina primero los pagos registrados"
+                                    : "Eliminar factura de transporte"
+                                }
+                                withArrow
+                              >
+                                <ActionIcon
+                                  variant="light"
+                                  color="red"
+                                  radius="xl"
+                                  size="md"
+                                  disabled={(ct.pagos?.length ?? 0) > 0}
+                                  onClick={() =>
+                                    setItemAEliminar({
+                                      tipo: "comprobante_trans",
+                                      id: ct.id_comprobante_transporte_carbon,
+                                      titulo: `Eliminar factura de flete ${ct.codigo_comprobante}`,
+                                      descripcion:
+                                        "Las cargas transportadas quedarán disponibles para asociarlas a una nueva factura de flete.",
+                                    })
+                                  }
+                                >
+                                  <IconTrash size={16} />
+                                </ActionIcon>
+                              </Tooltip>
+                            </>
+                          )}
+                        </Group>
                       </Group>
 
                       <SimpleGrid
@@ -1224,9 +1532,81 @@ export const ModalLiquidacionPagos = ({
                                     {p.transportista_banco || "Efectivo"}
                                   </Text>
                                 </div>
-                                <Text size="sm" fw={700} c="white">
-                                  S/ {formatNumber(p.monto_pagado)}
-                                </Text>
+                                <Group gap={6} wrap="nowrap">
+                                  <Text size="sm" fw={700} c="white">
+                                    S/ {formatNumber(p.monto_pagado)}
+                                  </Text>
+                                  {!estaCerrada && (
+                                    <>
+                                      <Tooltip
+                                        label="Editar pago de transporte"
+                                        withArrow
+                                      >
+                                        <ActionIcon
+                                          variant="subtle"
+                                          color="indigo"
+                                          radius="xl"
+                                          size="sm"
+                                          onClick={() =>
+                                            setPagoAEditar({
+                                              tipo: "transporte",
+                                              idPago:
+                                                p.id_pago_transporte_carbon,
+                                              permiteDetraccion:
+                                                Number(
+                                                  cabecera.porcentaje_detraccion_flete,
+                                                ) > 0,
+                                              idTransportista:
+                                                ct.id_transportista,
+                                              medioPago: p.medio_pago,
+                                              idCuentaEmpresa:
+                                                p.id_cuenta_bancaria_empresa ??
+                                                null,
+                                              idCuentaDestino:
+                                                p.id_cuenta_bancaria_transportista ??
+                                                null,
+                                              numeroOperacion:
+                                                p.numero_operacion ?? null,
+                                              fechaHoraPago: p.fecha_hora_pago,
+                                              esParaDetraccion: Boolean(
+                                                p.es_para_detraccion,
+                                              ),
+                                              montoPagado: Number(
+                                                p.monto_pagado,
+                                              ),
+                                              observacion:
+                                                p.observacion ?? null,
+                                            })
+                                          }
+                                        >
+                                          <IconEdit size={14} />
+                                        </ActionIcon>
+                                      </Tooltip>
+                                      <Tooltip
+                                        label="Eliminar pago de transporte"
+                                        withArrow
+                                      >
+                                        <ActionIcon
+                                          variant="subtle"
+                                          color="red"
+                                          radius="xl"
+                                          size="sm"
+                                          onClick={() =>
+                                            setItemAEliminar({
+                                              tipo: "pago_trans",
+                                              id: p.id_pago_transporte_carbon,
+                                              titulo: `Eliminar pago de flete de S/ ${formatNumber(p.monto_pagado)}`,
+                                              descripcion:
+                                                "Se recalculará el avance de pago y el estado de la factura de transporte.",
+                                            })
+                                          }
+                                        >
+                                          <IconTrash size={14} />
+                                        </ActionIcon>
+                                      </Tooltip>
+                                    </>
+                                  )}
+                                </Group>
                               </Group>
                             </Paper>
                           ))}
@@ -1353,6 +1733,81 @@ export const ModalLiquidacionPagos = ({
               leftSection={<IconLock size={16} />}
             >
               Sí, cerrar orden
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+      {/* 6. Modal Editar Comprobante (Proveedor o Transporte) */}
+      {comprobanteAEditar && (
+        <ModalEditarComprobanteCompra
+          opened
+          onClose={() => setComprobanteAEditar(null)}
+          idCompraCarbon={idCompraCarbon}
+          tipo={comprobanteAEditar.tipo}
+          idComprobante={comprobanteAEditar.id}
+          codigoInicial={comprobanteAEditar.codigo}
+          fechaEmisionInicial={comprobanteAEditar.fechaEmision}
+          observacionInicial={comprobanteAEditar.observacion}
+          onSuccess={handleDetalleMutado}
+        />
+      )}
+
+      {/* 7. Modal Editar Pago (Proveedor o Transporte) */}
+      {cabecera && pagoAEditar && (
+        <ModalEditarPagoCompra
+          opened
+          onClose={() => setPagoAEditar(null)}
+          idCompraCarbon={idCompraCarbon}
+          idEmpresa={cabecera.id_empresa}
+          idProveedor={cabecera.id_proveedor}
+          pago={pagoAEditar}
+          onSuccess={handleDetalleMutado}
+        />
+      )}
+
+      {/* 8. Modal Confirmación Eliminar Comprobante o Pago */}
+      <Modal
+        opened={itemAEliminar !== null}
+        onClose={() => !loadingEliminar && setItemAEliminar(null)}
+        centered
+        radius="xl"
+        withCloseButton={false}
+        size="md"
+        overlayProps={{ backgroundOpacity: 0.55, blur: 3 }}
+        classNames={{
+          content: "bg-zinc-950 border border-white/10 shadow-2xl shadow-black",
+        }}
+      >
+        <Stack gap="md" align="center" className="p-6">
+          <Badge color="red" variant="light" size="lg" radius="xl">
+            <IconTrash size={20} />
+          </Badge>
+          <Text fw={800} size="lg" c="white" ta="center">
+            {itemAEliminar?.titulo}
+          </Text>
+          <Text size="sm" c="zinc.4" ta="center">
+            {itemAEliminar?.descripcion}
+          </Text>
+          <Group justify="center" gap="sm" mt="sm" w="100%">
+            <Button
+              variant="default"
+              radius="xl"
+              onClick={() => setItemAEliminar(null)}
+              disabled={loadingEliminar}
+              fullWidth
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="filled"
+              color="red"
+              radius="xl"
+              loading={loadingEliminar}
+              onClick={handleConfirmarEliminar}
+              fullWidth
+              leftSection={<IconTrash size={16} />}
+            >
+              Sí, eliminar
             </Button>
           </Group>
         </Stack>

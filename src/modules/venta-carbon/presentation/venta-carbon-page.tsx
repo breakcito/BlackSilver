@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
-import { Badge, Stack, Text } from "@mantine/core";
-import { ArrowPathIcon } from "@heroicons/react/24/outline";
+import { Badge, Button, Group, Modal, Stack, Text } from "@mantine/core";
+import { ArrowPathIcon, TrashIcon } from "@heroicons/react/24/outline";
 import { useTitlePage } from "../../../hooks/useTitlePage";
 import { useNotify } from "../../../hooks/useNotify";
 import { useVentaCarbon } from "../hooks/useVentaCarbon";
@@ -15,11 +15,16 @@ import { ModalConfirmarLlegada } from "./forms/modal-confirmar-llegada";
 import { ModalLiquidacion } from "./forms/modal-liquidacion";
 import { ModalComprobante } from "./forms/modal-comprobante";
 import { ModalPago } from "./forms/modal-pago";
+import { ModalEditarVenta } from "./forms/modal-editar-venta";
+import { ModalEditarCargaVenta } from "./forms/modal-editar-carga-venta";
+import { ModalEditarComprobanteVenta } from "./forms/modal-editar-comprobante-venta";
+import { ModalEditarPagoVenta } from "./forms/modal-editar-pago-venta";
 import { VentaCarbonService } from "../service/venta-carbon.service";
 import type {
   CargaVentaCarbonItem,
   ComprobanteVentaCarbonItem,
   LiquidacionVentaCarbonItem,
+  PagoVentaCarbonItem,
   VentaCarbonResumen,
 } from "../service/venta-carbon.responses";
 
@@ -78,6 +83,30 @@ export const VentaCarbonPage = () => {
     venta: VentaCarbonResumen;
     comprobante: ComprobanteVentaCarbonItem;
   } | null>(null);
+
+  // Estados de edición y eliminación
+  const [ventaAEditar, setVentaAEditar] = useState<VentaCarbonResumen | null>(
+    null,
+  );
+  const [cargaAEditar, setCargaAEditar] = useState<{
+    venta: VentaCarbonResumen;
+    carga: CargaVentaCarbonItem;
+  } | null>(null);
+  const [comprobanteAEditar, setComprobanteAEditar] = useState<{
+    venta: VentaCarbonResumen;
+    comprobante: ComprobanteVentaCarbonItem;
+  } | null>(null);
+  const [pagoAEditar, setPagoAEditar] = useState<{
+    venta: VentaCarbonResumen;
+    comprobante: ComprobanteVentaCarbonItem;
+    pago: PagoVentaCarbonItem;
+  } | null>(null);
+  const [itemAEliminar, setItemAEliminar] = useState<{
+    titulo: string;
+    descripcion: string;
+    ejecutar: () => Promise<void>;
+  } | null>(null);
+  const [eliminando, setEliminando] = useState(false);
 
   const mostrarEmpty = !loading && ventas.length === 0 && !busqueda;
 
@@ -239,6 +268,113 @@ export const VentaCarbonPage = () => {
           onRegistrarPago={(venta, _liq, cmp) =>
             setPago({ venta, comprobante: cmp })
           }
+          onEditarVenta={(venta) => setVentaAEditar(venta)}
+          onEliminarVenta={(venta) =>
+            setItemAEliminar({
+              titulo: `Eliminar venta ${venta.correlativo}`,
+              descripcion:
+                "Esta acción eliminará permanentemente la venta de carbón. No se puede deshacer.",
+              ejecutar: async () => {
+                const res = await VentaCarbonService.eliminarVenta(
+                  venta.id_venta_carbon,
+                );
+                if (res.success) {
+                  notifySuccess(res.message || "Venta eliminada");
+                  await recargar();
+                } else {
+                  notifyError(res.message || "No se pudo eliminar la venta");
+                }
+              },
+            })
+          }
+          onEditarCarga={(venta, carga) => setCargaAEditar({ venta, carga })}
+          onEliminarCarga={(venta, carga) =>
+            setItemAEliminar({
+              titulo: `Eliminar carga (${carga.blending_correlativo || "Sin blending"})`,
+              descripcion:
+                "Se eliminará la carga, su movimiento en el kardex de carbón y se devolverá el stock al blending correspondiente.",
+              ejecutar: async () => {
+                const res = await VentaCarbonService.eliminarCarga(
+                  venta.id_venta_carbon,
+                  carga.id_carga_venta_carbon,
+                );
+                if (res.success && res.data) {
+                  notifySuccess(res.message || "Carga eliminada");
+                  updateVentaLocal(res.data);
+                } else {
+                  notifyError(res.message || "No se pudo eliminar la carga");
+                }
+              },
+            })
+          }
+          onEliminarLiquidacion={(venta, liq) =>
+            setItemAEliminar({
+              titulo: `Eliminar liquidación (${liq.tipo_carbon || "Carbón"})`,
+              descripcion:
+                "Las cargas de esta liquidación volverán a estado Llegada Confirmada y quedarán disponibles para liquidar nuevamente.",
+              ejecutar: async () => {
+                const res = await VentaCarbonService.eliminarLiquidacion(
+                  venta.id_venta_carbon,
+                  liq.id_liquidacion_venta_carbon,
+                );
+                if (res.success && res.data) {
+                  notifySuccess(res.message || "Liquidación eliminada");
+                  updateVentaLocal(res.data);
+                } else {
+                  notifyError(
+                    res.message || "No se pudo eliminar la liquidación",
+                  );
+                }
+              },
+            })
+          }
+          onEditarComprobante={(venta, cmp) =>
+            setComprobanteAEditar({ venta, comprobante: cmp })
+          }
+          onEliminarComprobante={(venta, cmp) =>
+            setItemAEliminar({
+              titulo: `Eliminar comprobante ${cmp.codigo_comprobante}`,
+              descripcion:
+                "Se eliminará el comprobante y se restituirán al saldo los anticipos del cliente aplicados.",
+              ejecutar: async () => {
+                const res = await VentaCarbonService.eliminarComprobante(
+                  venta.id_venta_carbon,
+                  cmp.id_comprobante_venta_carbon,
+                );
+                if (res.success && res.data) {
+                  notifySuccess(res.message || "Comprobante eliminado");
+                  updateVentaLocal(res.data);
+                } else {
+                  notifyError(
+                    res.message || "No se pudo eliminar el comprobante",
+                  );
+                }
+              },
+            })
+          }
+          onEditarPago={(venta, cmp, p) =>
+            setPagoAEditar({ venta, comprobante: cmp, pago: p })
+          }
+          onEliminarPago={(venta, cmp, p) =>
+            setItemAEliminar({
+              titulo: `Eliminar pago de S/ ${p.monto_pagado}`,
+              descripcion:
+                "Se eliminará el pago y se recalcularán los avances y el estado del comprobante y sus cargas.",
+              ejecutar: async () => {
+                const res = await VentaCarbonService.eliminarPago(
+                  venta.id_venta_carbon,
+                  cmp.id_comprobante_venta_carbon,
+                  p.id_pago_venta_carbon,
+                );
+                if (res.success && res.data) {
+                  notifySuccess(res.message || "Pago eliminado");
+                  updateVentaLocal(res.data);
+                } else {
+                  notifyError(res.message || "No se pudo eliminar el pago");
+                }
+              },
+            })
+          }
         />
       )}
 
@@ -399,6 +535,166 @@ export const VentaCarbonPage = () => {
           />
         )}
       </ModalEstandar>
+
+      {/* Editar venta */}
+      <ModalEstandar
+        opened={Boolean(ventaAEditar)}
+        close={() => setVentaAEditar(null)}
+        title={
+          ventaAEditar
+            ? `Editar venta · ${ventaAEditar.correlativo}`
+            : "Editar venta"
+        }
+        size="42rem"
+      >
+        {ventaAEditar && (
+          <ModalEditarVenta
+            venta={ventaAEditar}
+            onClose={() => setVentaAEditar(null)}
+            onSaved={(ventaActualizada) => {
+              updateVentaLocal(ventaActualizada);
+              setVentaAEditar(null);
+            }}
+          />
+        )}
+      </ModalEstandar>
+
+      {/* Editar carga */}
+      <ModalEstandar
+        opened={Boolean(cargaAEditar)}
+        close={() => setCargaAEditar(null)}
+        title={
+          cargaAEditar
+            ? `Editar carga · ${cargaAEditar.venta.correlativo}`
+            : "Editar carga"
+        }
+        size="42rem"
+      >
+        {cargaAEditar && (
+          <ModalEditarCargaVenta
+            venta={cargaAEditar.venta}
+            carga={cargaAEditar.carga}
+            onClose={() => setCargaAEditar(null)}
+            onSaved={(ventaActualizada) => {
+              updateVentaLocal(ventaActualizada);
+              setCargaAEditar(null);
+            }}
+          />
+        )}
+      </ModalEstandar>
+
+      {/* Editar comprobante */}
+      <ModalEstandar
+        opened={Boolean(comprobanteAEditar)}
+        close={() => setComprobanteAEditar(null)}
+        title={
+          comprobanteAEditar
+            ? `Editar comprobante · ${comprobanteAEditar.comprobante.codigo_comprobante}`
+            : "Editar comprobante"
+        }
+        size="md"
+      >
+        {comprobanteAEditar && (
+          <ModalEditarComprobanteVenta
+            venta={comprobanteAEditar.venta}
+            comprobante={comprobanteAEditar.comprobante}
+            onClose={() => setComprobanteAEditar(null)}
+            onSaved={(ventaActualizada) => {
+              updateVentaLocal(ventaActualizada);
+              setComprobanteAEditar(null);
+            }}
+          />
+        )}
+      </ModalEstandar>
+
+      {/* Editar pago */}
+      <ModalEstandar
+        opened={Boolean(pagoAEditar)}
+        close={() => setPagoAEditar(null)}
+        title={
+          pagoAEditar
+            ? `Editar pago · ${pagoAEditar.comprobante.codigo_comprobante}`
+            : "Editar pago"
+        }
+        size="md"
+      >
+        {pagoAEditar && (
+          <ModalEditarPagoVenta
+            venta={pagoAEditar.venta}
+            comprobante={pagoAEditar.comprobante}
+            pago={pagoAEditar.pago}
+            onClose={() => setPagoAEditar(null)}
+            onSaved={(ventaActualizada) => {
+              updateVentaLocal(ventaActualizada);
+              setPagoAEditar(null);
+            }}
+          />
+        )}
+      </ModalEstandar>
+
+      {/* Confirmación de eliminación */}
+      <Modal
+        opened={itemAEliminar !== null}
+        onClose={() => !eliminando && setItemAEliminar(null)}
+        centered
+        radius="xl"
+        withCloseButton={false}
+        size="md"
+        overlayProps={{ backgroundOpacity: 0.55, blur: 3 }}
+        classNames={{
+          content: "bg-zinc-950 border border-white/10 shadow-2xl shadow-black",
+        }}
+      >
+        <Stack gap="md" align="center" className="p-6">
+          <Badge color="red" variant="light" size="lg" radius="xl">
+            <TrashIcon className="w-5 h-5" />
+          </Badge>
+          <Text fw={800} size="lg" c="white" ta="center">
+            {itemAEliminar?.titulo}
+          </Text>
+          <Text size="sm" c="zinc.4" ta="center">
+            {itemAEliminar?.descripcion}
+          </Text>
+          <Group justify="center" gap="sm" mt="xs" w="100%">
+            <Button
+              variant="subtle"
+              color="gray"
+              radius="xl"
+              onClick={() => setItemAEliminar(null)}
+              disabled={eliminando}
+              fullWidth
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="filled"
+              color="red"
+              radius="xl"
+              loading={eliminando}
+              onClick={async () => {
+                if (!itemAEliminar) return;
+                setEliminando(true);
+                try {
+                  await itemAEliminar.ejecutar();
+                  setItemAEliminar(null);
+                } catch (err: unknown) {
+                  notifyError(
+                    err instanceof Error
+                      ? err.message
+                      : "Error al eliminar el registro",
+                  );
+                } finally {
+                  setEliminando(false);
+                }
+              }}
+              fullWidth
+              leftSection={<TrashIcon className="w-4 h-4" />}
+            >
+              Sí, eliminar
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
     </div>
   );
 };

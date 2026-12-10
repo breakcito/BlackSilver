@@ -408,4 +408,58 @@ export const TamizajeCarbonService = {
     );
     return data;
   },
+
+  eliminarZarandeo: async (
+    idZarandeoCarbon: number,
+  ): Promise<IRespuesta<null>> => {
+    const { data } = await api.delete<IRespuesta<null>>(
+      `${PATH}/${idZarandeoCarbon}`,
+    );
+    return data;
+  },
+
+  eliminarBlending: async (
+    idBlendingCarbon: number,
+  ): Promise<IRespuesta<null>> => {
+    const { data } = await api.delete<IRespuesta<null>>(
+      `${PATH}/blendings/${idBlendingCarbon}`,
+    );
+    return data;
+  },
+
+  eliminarGrupoGastos: async (
+    idGrupoGastos: number,
+  ): Promise<IRespuesta<null>> => {
+    const { data } = await api.delete<IRespuesta<null>>(
+      `${PATH}/grupos-gastos/${idGrupoGastos}`,
+    );
+    return data;
+  },
+
+  actualizarGasto: async (
+    idGasto: number,
+    payload: Omit<RegistrarGastoZarandeoPayload, "id_grupo_gastos">,
+  ): Promise<IRespuesta<GastoZarandeoItem>> => {
+    const { data } = await api.put<IRespuesta<GastoZarandeoItem>>(
+      `${PATH}/gastos/${idGasto}`,
+      {
+        gasto: payload.gasto,
+        otro_gasto: payload.otro_gasto ?? null,
+        id_proveedor: payload.id_proveedor ?? null,
+        descripcion: payload.descripcion ?? null,
+        fecha: payload.fecha,
+        numero_reporte: payload.numero_reporte ?? null,
+        cantidad: payload.cantidad,
+        precio_unitario: payload.precio_unitario,
+      },
+    );
+    return data;
+  },
+
+  eliminarGasto: async (idGasto: number): Promise<IRespuesta<null>> => {
+    const { data } = await api.delete<IRespuesta<null>>(
+      `${PATH}/gastos/${idGasto}`,
+    );
+    return data;
+  },
 };

@@ -141,3 +141,31 @@ export interface RegistrarPagoTransportePayload {
   observacion?: string | null;
   evidencias?: File[];
 }
+
+export interface ActualizarComprobanteCompraPayload {
+  codigo_comprobante: string;
+  fecha_emision: string;
+  observacion?: string | null;
+}
+
+export interface ActualizarPagoProveedorPayload {
+  id_cuenta_bancaria_empresa?: number | null;
+  id_cuenta_bancaria_proveedor?: number | null;
+  medio_pago: "Transferencia" | "Depósito" | "Efectivo" | string;
+  numero_operacion?: string | null;
+  fecha_hora_pago: string;
+  es_para_detraccion?: boolean;
+  monto_pagado: number;
+  observacion?: string | null;
+}
+
+export interface ActualizarPagoTransportePayload {
+  id_cuenta_bancaria_empresa?: number | null;
+  id_cuenta_bancaria_transportista?: number | null;
+  medio_pago: "Transferencia" | "Depósito" | "Efectivo" | string;
+  numero_operacion?: string | null;
+  fecha_hora_pago: string;
+  es_para_detraccion?: boolean;
+  monto_pagado: number;
+  observacion?: string | null;
+}

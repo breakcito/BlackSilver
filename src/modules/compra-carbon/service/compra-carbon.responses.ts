@@ -99,6 +99,7 @@ export interface CargaCompraCarbonItem {
   comprobante_transporte_fecha_emision: string | null;
   id_comprobante_compra_carbon: number | null;
   comprobante_compra_codigo: string | null;
+  id_zarandeo_carbon?: number | null;
   id_pago_compra_carbon: number | null;
   pago_directo_numero_operacion: string | null;
   tipo_despacho: string;

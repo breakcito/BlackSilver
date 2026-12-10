@@ -109,3 +109,47 @@ export interface RegistrarPagoPayload {
   observacion?: string | null;
   evidencias?: File[];
 }
+
+export interface ActualizarVentaCarbonPayload {
+  id_empresa?: number;
+  id_cliente?: number;
+  id_cliente_destino?: number;
+  id_almacen_empresa_salida?: number;
+  id_almacen_cliente_llegada?: number;
+  porcentaje_igv?: number;
+  porcentaje_detraccion?: number;
+}
+
+export interface ActualizarCargaVentaPayload {
+  id_blending_carbon?: number;
+  cantidad_toneladas: number;
+  fecha_hora_salida?: string | null;
+  fecha_hora_ingreso?: string | null;
+  id_vehiculo_carbon?: number | null;
+  segunda_placa?: string | null;
+  guia_remitente?: string | null;
+  guia_transportista?: string | null;
+  codigo_ticket_balanza?: string | null;
+  porcentaje_ceniza?: number;
+  porcentaje_humedad?: number;
+  porcentaje_azufre?: number;
+  porcentaje_pizarra?: number;
+  fue_aceptado?: boolean;
+  observacion?: string | null;
+}
+
+export interface ActualizarComprobanteVentaPayload {
+  codigo_comprobante: string;
+  fecha_emision: string;
+  observacion?: string | null;
+}
+
+export interface ActualizarPagoVentaPayload {
+  id_cuenta_bancaria_empresa?: number | null;
+  medio_pago: MedioPagoVentaCarbon | string;
+  numero_operacion?: string | null;
+  fecha_hora_pago: string;
+  es_para_detraccion?: boolean;
+  monto_pagado: number;
+  observacion?: string | null;
+}

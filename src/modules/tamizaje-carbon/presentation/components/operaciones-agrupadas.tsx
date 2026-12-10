@@ -1,4 +1,5 @@
 import {
+  ActionIcon,
   Badge,
   Button,
   Divider,
@@ -10,7 +11,7 @@ import {
 } from "@mantine/core";
 import type { DataTableColumn } from "mantine-datatable";
 import { useMemo } from "react";
-import { CurrencyDollarIcon } from "@heroicons/react/24/outline";
+import { CurrencyDollarIcon, TrashIcon } from "@heroicons/react/24/outline";
 
 import { formatNumber } from "../../../../shared/functions/formatNumber";
 import { DataTableEstandar } from "../../../../presentation/utils/datatable-estandar";
@@ -46,6 +47,8 @@ interface Props<T> {
   onSelectedRecordsChange: (records: T[]) => void;
   /** Abre el modal con los gastos de la operacion. */
   onVerGastos: (idGrupo: number) => void;
+  /** Elimina el grupo completo junto con sus operaciones y gastos. */
+  onEliminarGrupo?: (grupo: ResumenGrupoGastos) => void;
   /** Contenido extra que se muestra arriba de todos los containers. */
   barraSeleccion?: React.ReactNode;
 }
@@ -72,6 +75,7 @@ export function OperacionesAgrupadas<
   selectedRecords,
   onSelectedRecordsChange,
   onVerGastos,
+  onEliminarGrupo,
   barraSeleccion,
 }: Props<T>) {
   /** Registros de cada grupo, segun su id_grupo_gastos. */
@@ -137,6 +141,22 @@ export function OperacionesAgrupadas<
                   Gastos
                 </Button>
               </Tooltip>
+              {onEliminarGrupo && (
+                <Tooltip
+                  label="Eliminar grupo completo (operaciones y gastos)"
+                  withArrow
+                >
+                  <ActionIcon
+                    variant="light"
+                    color="red"
+                    size="md"
+                    radius="md"
+                    onClick={() => onEliminarGrupo(g)}
+                  >
+                    <TrashIcon className="w-4 h-4" />
+                  </ActionIcon>
+                </Tooltip>
+              )}
             </Group>
           </Group>
 
