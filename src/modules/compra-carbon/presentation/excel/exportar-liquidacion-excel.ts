@@ -32,6 +32,11 @@ const fillSubheader: ExcelJS.Fill = {
   pattern: "solid",
   fgColor: { argb: "FFF2F2F2" },
 };
+const fillAnticipos: ExcelJS.Fill = {
+  type: "pattern",
+  pattern: "solid",
+  fgColor: { argb: "FFFFF2CC" },
+};
 const borderThin: Partial<ExcelJS.Borders> = {
   top: { style: "thin", color: { argb: "FFBFBFBF" } },
   left: { style: "thin", color: { argb: "FFBFBFBF" } },
@@ -66,7 +71,8 @@ const HEADERS_TABLA = [
 
 /** Anchos de columna de la tabla de detalle. */
 const ANCHOS_COLUMNAS = [
-  6, 11, 10, 13, 24, 16, 12, 18, 11, 16, 14, 14, 14, 10, 8, 11, 11, 15, 12, 16, 15,
+  6, 11, 10, 13, 24, 16, 12, 18, 11, 16, 14, 14, 14, 10, 8, 11, 11, 15, 12, 16,
+  15,
 ];
 
 /**
@@ -86,13 +92,6 @@ export interface TotalesLiquidacion {
   /** Detraccion redondeada a entero: es lo que se retiene. */
   detraccion: number;
   neto: number;
-  /** Pagos netos ya realizados al proveedor. */
-  pagosNetosRealizados: number;
-  saldoAPagar: number;
-  /** Detraccion retenida que aun no se deposito en SUNAT. */
-  detraccionADepositar: number;
-  detraccionDepositada: number;
-  detraccionPendiente: number;
   aplicaIgv: boolean;
   pctIgv: number;
   pctDetraccion: number;
@@ -134,12 +133,7 @@ interface OpcionesBloque {
 export const calcularTotalesLiquidacion = (
   compra: CompraCarbonDetalleResponse,
 ): TotalesLiquidacion => {
-  const {
-    cabecera,
-    comprobantes_proveedor,
-    pagos_directos,
-    anticipos_utilizados,
-  } = compra;
+  const { cabecera, anticipos_utilizados } = compra;
 
   // Las cargas anuladas no forman parte de la liquidacion.
   const cargas = compra.cargas.filter((c) => c.estado !== "Anulado");
@@ -166,43 +160,6 @@ export const calcularTotalesLiquidacion = (
     pctDetraccion > 0 ? Math.round((importeTotal * pctDetraccion) / 100) : 0;
   const neto = round2(importeTotal - detraccion);
 
-  // Pagos netos ya realizados: con IGV se registran en los comprobantes, sin
-  // IGV son los pagos directos registrados contra las cargas.
-  const pagosNetosRealizados = round2(
-    aplicaIgv
-      ? comprobantes_proveedor.reduce(
-          (acc, cp) => acc + Number(cp.avance_pago_neto || 0),
-          0,
-        )
-      : pagos_directos.reduce(
-          (acc, p) =>
-            p.es_para_detraccion ? acc : acc + Number(p.monto_pagado || 0),
-          0,
-        ),
-  );
-  const saldoAPagar = round2(Math.max(0, neto - pagosNetosRealizados));
-
-  // Detraccion retenida que aun no se ha depositado en la cuenta de SUNAT.
-  const detraccionADepositar = round2(
-    aplicaIgv
-      ? comprobantes_proveedor.reduce(
-          (acc, cp) => acc + Number(cp.monto_detraccion || 0),
-          0,
-        )
-      : 0,
-  );
-  const detraccionDepositada = round2(
-    aplicaIgv
-      ? comprobantes_proveedor.reduce(
-          (acc, cp) => acc + Number(cp.avance_pago_detraccion || 0),
-          0,
-        )
-      : 0,
-  );
-  const detraccionPendiente = round2(
-    Math.max(0, detraccionADepositar - detraccionDepositada),
-  );
-
   return {
     totalTM: round2(totalTM),
     subtotal,
@@ -212,11 +169,6 @@ export const calcularTotalesLiquidacion = (
     importeTotal,
     detraccion,
     neto,
-    pagosNetosRealizados,
-    saldoAPagar,
-    detraccionADepositar,
-    detraccionDepositada,
-    detraccionPendiente,
     aplicaIgv,
     pctIgv,
     pctDetraccion,
@@ -288,13 +240,11 @@ export const pintarLiquidacionEnHoja = (
 
   // -- Cabecera del proveedor ----------------------------------------------
   if (opciones.incluirProveedor) {
-    escribirFilaCabecera(
-      ws,
-      linea,
-      "PROVEEDOR:",
-      cabecera.proveedor,
-      { ...fontHeader, size: 10, color: { argb: "FF1F497D" } },
-    );
+    escribirFilaCabecera(ws, linea, "PROVEEDOR:", cabecera.proveedor, {
+      ...fontHeader,
+      size: 10,
+      color: { argb: "FF1F497D" },
+    });
     linea++;
 
     escribirFilaCabecera(
@@ -308,13 +258,10 @@ export const pintarLiquidacionEnHoja = (
   }
 
   // -- Cabecera de la orden -------------------------------------------------
-  escribirFilaCabecera(
-    ws,
-    linea,
-    "OC:",
-    cabecera.correlativo,
-    { ...fontHeader, color: { argb: "FFC00000" } },
-  );
+  escribirFilaCabecera(ws, linea, "OC:", cabecera.correlativo, {
+    ...fontHeader,
+    color: { argb: "FFC00000" },
+  });
   linea++;
 
   // Datos bancarios de la cuenta del proveedor registrada en la orden. Solo
@@ -358,7 +305,11 @@ export const pintarLiquidacionEnHoja = (
     cell.value = h;
     cell.font = fontHeader;
     cell.fill = fillHeader;
-    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+    cell.alignment = {
+      vertical: "middle",
+      horizontal: "center",
+      wrapText: true,
+    };
     cell.border = borderThin;
   });
   headerRow.height = 24;
@@ -370,7 +321,8 @@ export const pintarLiquidacionEnHoja = (
 
     // Comprobante del proveedor que ampara la carga.
     const cmp = comprobantes_proveedor.find(
-      (cp) => cp.id_comprobante_compra_carbon === c.id_comprobante_compra_carbon,
+      (cp) =>
+        cp.id_comprobante_compra_carbon === c.id_comprobante_compra_carbon,
     );
 
     const row = ws.getRow(linea);
@@ -423,19 +375,28 @@ export const pintarLiquidacionEnHoja = (
 
   // -- Fila resumen de tabla -----------------------------------------------
   const sumRow = ws.getRow(linea);
+  const alignRight = { horizontal: "right" };
+
   sumRow.getCell(13).value = "TOTAL TM:";
   sumRow.getCell(13).font = fontHeader;
+  sumRow.getCell(13).alignment = alignRight;
+
   sumRow.getCell(14).value = t.totalTM;
   sumRow.getCell(14).font = fontHeader;
   sumRow.getCell(14).numFmt = "#,##0.00";
   sumRow.getCell(14).border = borderThin;
+  sumRow.getCell(14).alignment = alignRight;
 
   sumRow.getCell(20).value = "SUBTOTAL:";
   sumRow.getCell(20).font = fontHeader;
+  sumRow.getCell(20).alignment = alignRight;
+
   sumRow.getCell(21).value = t.subtotal;
   sumRow.getCell(21).font = fontHeader;
   sumRow.getCell(21).numFmt = "S/ #,##0.00";
   sumRow.getCell(21).border = borderThin;
+  sumRow.getCell(21).alignment = alignRight;
+
   linea += 2;
 
   // -- Cascada contable -----------------------------------------------------
@@ -444,139 +405,109 @@ export const pintarLiquidacionEnHoja = (
     value: number,
     isBold: boolean = false,
     isMinus: boolean = false,
+    fill?: ExcelJS.Fill,
   ) => {
     const r = ws.getRow(linea);
-    ws.mergeCells(linea, 19, linea, 20);
-    r.getCell(19).value = label;
-    r.getCell(19).font = isBold ? fontHeader : fontData;
-    r.getCell(19).alignment = { vertical: "middle", horizontal: "right" };
+    ws.mergeCells(linea, 18, linea, 20);
+    r.getCell(18).value = label;
+    r.getCell(18).font = isBold ? fontHeader : fontData;
+    r.getCell(18).alignment = {
+      vertical: "middle",
+      horizontal: "right",
+      wrapText: true,
+    };
+    r.getCell(18).border = borderThin;
     r.getCell(21).value = isMinus ? -Math.abs(value) : value;
     r.getCell(21).font = isBold ? fontHeader : fontData;
     r.getCell(21).numFmt = "S/ #,##0.00";
     r.getCell(21).border = borderThin;
-    r.getCell(19).border = borderThin;
+    if (fill) {
+      r.getCell(18).fill = fill;
+      r.getCell(21).fill = fill;
+    }
     linea++;
   };
 
   addSummaryRow("SUBTOTAL", t.subtotal);
-  if (t.anticipos > 0) {
-    addSummaryRow("(-) ANTICIPOS AMORTIZADOS", t.anticipos, false, true);
+  if (t.aplicaIgv) {
+    addSummaryRow("BASE IMPONIBLE", t.baseImponible);
   }
-  addSummaryRow("BASE IMPONIBLE", t.baseImponible);
-  addSummaryRow(
-    t.aplicaIgv ? `IGV (${t.pctIgv}%)` : "IGV (No aplica)",
-    t.igv,
-  );
-  addSummaryRow("IMPORTE TOTAL", t.importeTotal, true);
-  if (t.pctDetraccion > 0) {
+  if (t.aplicaIgv) {
+    addSummaryRow(t.aplicaIgv ? `IGV (${t.pctIgv}%)` : "IGV (0%)", t.igv);
+  }
+  if (t.aplicaIgv) {
+    addSummaryRow("TOTAL", t.importeTotal, true);
+  }
+  if (t.aplicaIgv) {
     addSummaryRow(
-      `(-) DETRACCIÓN (${t.pctDetraccion}%)`,
+      `DETRACCIÓN (${t.pctDetraccion}%)`,
       t.detraccion,
       false,
       true,
     );
   }
-  addSummaryRow("NETO A PAGAR", t.neto, true);
 
-  // Detalle de los anticipos amortizados en esta compra.
-  if (anticipos_utilizados && anticipos_utilizados.length > 0) {
-    linea++;
-    const antHeader = ws.getRow(linea);
-    antHeader.getCell(19).value = "ANTICIPOS APLICADOS:";
-    antHeader.getCell(19).font = fontHeader;
-    linea++;
-
-    anticipos_utilizados.forEach((ant) => {
-      const fAnt = ant.fecha_hora_pago
-        ? dayjs(ant.fecha_hora_pago).format("DD/MM/YYYY")
-        : "—";
-      const desc = `${fAnt} - ${ant.medio_pago}`;
-      addSummaryRow(desc, Number(ant.monto_retirado), false, true);
-    });
-  }
-
-  // Pagos netos ya realizados y saldo final.
-  if (t.pagosNetosRealizados > 0) {
-    addSummaryRow(
-      "(-) PAGOS NETOS REALIZADOS",
-      t.pagosNetosRealizados,
-      false,
-      true,
-    );
-  }
-
-  // La detraccion se retiene para depositarla en SUNAT: es una salida de caja
-  // adicional al pago al proveedor y no debe quedar oculta en la cascada.
-  const bloqueDetraccion = t.detraccionADepositar > 0;
-
-  linea++;
-  const saldoRow = ws.getRow(linea);
-  ws.mergeCells(linea, 19, linea, 20);
-  saldoRow.getCell(19).value = "SALDO A PAGAR:";
-  saldoRow.getCell(19).font = {
+  const netoRow = ws.getRow(linea);
+  ws.mergeCells(linea, 18, linea, 20);
+  netoRow.getCell(18).value = "NETO A PAGAR";
+  netoRow.getCell(18).font = {
     ...fontHeader,
     size: 10,
     color: { argb: "FF006100" },
   };
-  saldoRow.getCell(19).alignment = { vertical: "middle", horizontal: "right" };
-  saldoRow.getCell(19).fill = fillSubheader;
-  saldoRow.getCell(19).border = borderThin;
+  netoRow.getCell(18).alignment = {
+    vertical: "middle",
+    horizontal: "right",
+    wrapText: true,
+  };
+  netoRow.getCell(18).fill = fillSubheader;
+  netoRow.getCell(18).border = borderThin;
 
-  saldoRow.getCell(21).value = t.saldoAPagar;
-  saldoRow.getCell(21).font = {
+  netoRow.getCell(21).value = t.neto;
+  netoRow.getCell(21).font = {
     ...fontHeader,
     size: 11,
     color: { argb: "FF006100" },
   };
-  saldoRow.getCell(21).fill = fillSubheader;
-  saldoRow.getCell(21).numFmt = "S/ #,##0.00";
-  saldoRow.getCell(21).border = borderThin;
+  netoRow.getCell(21).fill = fillSubheader;
+  netoRow.getCell(21).numFmt = "S/ #,##0.00";
+  netoRow.getCell(21).border = borderThin;
 
-  // Bloque de detraccion pendiente de depositar en SUNAT.
-  if (bloqueDetraccion) {
+  if (anticipos_utilizados && anticipos_utilizados.length > 0) {
     linea += 2;
-    const detRow = ws.getRow(linea);
-    ws.mergeCells(linea, 19, linea, 20);
-    detRow.getCell(19).value = "DETRACCIÓN A DEPOSITAR (SUNAT):";
-    detRow.getCell(19).font = {
-      ...fontHeader,
-      size: 9,
-      color: { argb: "FF9C5700" },
+    const antHeaderRow = ws.getRow(linea);
+    ws.mergeCells(linea, 18, linea, 20);
+    const antHeaderCell = antHeaderRow.getCell(18);
+    antHeaderCell.value = "ANTICIPOS";
+    antHeaderCell.font = { ...fontHeader, size: 10 };
+    antHeaderCell.alignment = {
+      vertical: "middle",
+      horizontal: "right",
     };
-    detRow.getCell(19).alignment = { vertical: "middle", horizontal: "right" };
-    detRow.getCell(19).border = borderThin;
-    detRow.getCell(21).value = t.detraccionADepositar;
-    detRow.getCell(21).font = {
-      ...fontHeader,
-      size: 9,
-      color: { argb: "FF9C5700" },
-    };
-    detRow.getCell(21).numFmt = "S/ #,##0.00";
-    detRow.getCell(21).border = borderThin;
+    antHeaderCell.fill = fillAnticipos;
+    antHeaderCell.border = borderThin;
 
+    const antHeaderValueCell = antHeaderRow.getCell(21);
+    antHeaderValueCell.fill = fillAnticipos;
+    antHeaderValueCell.border = borderThin;
     linea++;
-    const detPendRow = ws.getRow(linea);
-    ws.mergeCells(linea, 19, linea, 20);
-    detPendRow.getCell(19).value = "PENDIENTE DE DEPOSITAR:";
-    detPendRow.getCell(19).font = {
-      ...fontHeader,
-      size: 9,
-      color: { argb: "FFC00000" },
-    };
-    detPendRow.getCell(19).alignment = { vertical: "middle", horizontal: "right" };
-    detPendRow.getCell(19).border = borderThin;
-    detPendRow.getCell(21).value = t.detraccionPendiente;
-    detPendRow.getCell(21).font = {
-      ...fontHeader,
-      size: 9,
-      color: { argb: "FFC00000" },
-    };
-    detPendRow.getCell(21).numFmt = "S/ #,##0.00";
-    detPendRow.getCell(21).border = borderThin;
+
+    anticipos_utilizados.forEach((ant) => {
+      const fechaRaw = ant.fecha_hora_pago || ant.created_at;
+      const fAnt = fechaRaw ? dayjs(fechaRaw).format("DD/MM/YYYY") : "—";
+      addSummaryRow(
+        `${fAnt} - ${ant.medio_pago}`,
+        Number(ant.monto_retirado || 0),
+        false,
+        true,
+        fillAnticipos,
+      );
+    });
+    return linea - 1;
   }
 
   return linea;
-};
+};;
 
 /**
  * Ajusta los anchos de las 21 columnas de la tabla de detalle.

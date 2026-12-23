@@ -157,6 +157,7 @@ export interface TransaccionAnticipoItem {
   medio_pago: string;
   numero_operacion: string | null;
   fecha_hora_pago: string | null;
+  created_at?: string | null;
   codigo_comprobante: string | null;
   observacion?: string | null;
 }
