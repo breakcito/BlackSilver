@@ -375,7 +375,7 @@ export const pintarLiquidacionEnHoja = (
 
   // -- Fila resumen de tabla -----------------------------------------------
   const sumRow = ws.getRow(linea);
-  const alignRight = { horizontal: "right" };
+  const alignRight: Partial<ExcelJS.Alignment> = { horizontal: "right" };
 
   sumRow.getCell(13).value = "TOTAL TM:";
   sumRow.getCell(13).font = fontHeader;
