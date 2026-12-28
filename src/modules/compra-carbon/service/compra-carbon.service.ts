@@ -287,7 +287,9 @@ export const CompraCarbonService = {
     if (payload.id_comprobante_compra_carbon) {
       formData.append("id_comprobante_compra_carbon", String(payload.id_comprobante_compra_carbon));
     }
-    formData.append("id_cuenta_bancaria_empresa", String(payload.id_cuenta_bancaria_empresa));
+    if (payload.id_cuenta_bancaria_empresa) {
+      formData.append("id_cuenta_bancaria_empresa", String(payload.id_cuenta_bancaria_empresa));
+    }
     if (payload.id_cuenta_bancaria_proveedor) {
       formData.append("id_cuenta_bancaria_proveedor", String(payload.id_cuenta_bancaria_proveedor));
     }

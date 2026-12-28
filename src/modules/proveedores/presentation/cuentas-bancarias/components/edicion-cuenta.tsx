@@ -1,4 +1,5 @@
 import {
+  ActionIcon,
   Button,
   Group,
   Select,
@@ -13,11 +14,14 @@ import {
   IconCash,
   IconDeviceFloppy,
   IconExclamationCircle,
+  IconPlus,
 } from "@tabler/icons-react";
 import { Moneda } from "../../../../../shared/enums/_generic/moneda";
 import { useEdicionCuentaBancaria } from "../../../hooks/useEdicionCuentaBancaria";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { CuentaBancariaResponse } from "../../../service/proveedores.responses";
+import { ModalEstandar } from "../../../../../presentation/utils/modal-estandar";
+import { RegistroBanco } from "./registro-banco";
 
 interface EdicionCuentaBancariaProps {
   hook: ReturnType<typeof useEdicionCuentaBancaria>;
@@ -31,6 +35,7 @@ export const EdicionCuentaBancaria = ({
   const {
     bancos,
     cargarBancos,
+    agregarBanco,
     idBanco,
     setIdBanco,
     moneda,
@@ -48,6 +53,7 @@ export const EdicionCuentaBancaria = ({
     handleGuardar,
     reset,
   } = hook;
+  const [openBanco, setOpenBanco] = useState(false);
 
   useEffect(() => {
     cargarBancos();
@@ -71,6 +77,7 @@ export const EdicionCuentaBancaria = ({
   }));
 
   return (
+    <>
     <form
       onSubmit={(e) => {
         e.preventDefault();
@@ -90,7 +97,7 @@ export const EdicionCuentaBancaria = ({
 
       <Stack gap="md">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="md:col-span-2">
+          <div className="md:col-span-2 flex items-end gap-2">
             <Select
               label="Banco"
               placeholder="Seleccione un banco"
@@ -103,9 +110,24 @@ export const EdicionCuentaBancaria = ({
               data={bancosOptions}
               value={idBanco}
               onChange={setIdBanco}
+              className="flex-1"
               classNames={inputClasses}
               comboboxProps={{ withinPortal: true }}
             />
+            <Tooltip label="Añadir nuevo banco" withArrow>
+              <ActionIcon
+                type="button"
+                variant="light"
+                color="indigo"
+                size="lg"
+                radius="xl"
+                disabled={isSubmitting}
+                onClick={() => setOpenBanco(true)}
+                aria-label="Añadir nuevo banco"
+              >
+                <IconPlus size={16} />
+              </ActionIcon>
+            </Tooltip>
           </div>
           {monedaFija ? (
             <div className="flex flex-col gap-1">
@@ -220,6 +242,23 @@ export const EdicionCuentaBancaria = ({
         </Button>
       </Group>
     </form>
+
+    <ModalEstandar
+      opened={openBanco}
+      close={() => setOpenBanco(false)}
+      title="Registrar Nuevo Banco"
+      validateClose
+      size="sm"
+    >
+      <RegistroBanco
+        onCancel={() => setOpenBanco(false)}
+        onSuccess={(b) => {
+          agregarBanco(b);
+          setOpenBanco(false);
+        }}
+      />
+    </ModalEstandar>
+    </>
   );
 };
 

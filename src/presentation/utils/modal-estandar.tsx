@@ -1,3 +1,4 @@
+import { useId, useLayoutEffect, useSyncExternalStore } from "react";
 import {
   Button,
   Group,
@@ -11,6 +12,41 @@ import {
 import { useDisclosure } from "@mantine/hooks";
 import { IconAlertCircle } from "@tabler/icons-react";
 import { cn } from "../../shared/functions/cn";
+
+// Pila global de modales abiertos para que ESC solo cierre el modal superior.
+const modalStack: string[] = [];
+const listeners = new Set<() => void>();
+
+const emitChange = () => {
+  listeners.forEach((listener) => listener());
+};
+
+const pushModal = (id: string) => {
+  const index = modalStack.indexOf(id);
+  if (index !== -1) {
+    modalStack.splice(index, 1);
+  }
+  modalStack.push(id);
+  emitChange();
+};
+
+const removeModal = (id: string) => {
+  const index = modalStack.indexOf(id);
+  if (index !== -1) {
+    modalStack.splice(index, 1);
+    emitChange();
+  }
+};
+
+const subscribeModalStack = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
+
+const getTopModalId = () =>
+  modalStack.length > 0 ? modalStack[modalStack.length - 1] : null;
 
 interface ModalEstandarProps extends Partial<ModalProps> {
   opened: boolean;
@@ -36,10 +72,40 @@ export const ModalEstandar = ({
   closeConfirmationTitle,
   closeConfirmationMessage,
   stylesBody,
+  closeOnEscape = true,
   ...props
 }: ModalEstandarProps) => {
   const [confirmOpened, { open: openConfirm, close: closeConfirm }] =
     useDisclosure(false);
+  const modalId = useId();
+  const confirmId = `${modalId}:confirm`;
+  const topModalId = useSyncExternalStore(subscribeModalStack, getTopModalId);
+
+  useLayoutEffect(() => {
+    if (!opened) {
+      return;
+    }
+    pushModal(modalId);
+    return () => {
+      removeModal(modalId);
+    };
+  }, [opened, modalId]);
+
+  useLayoutEffect(() => {
+    if (!confirmOpened) {
+      return;
+    }
+    pushModal(confirmId);
+    return () => {
+      removeModal(confirmId);
+    };
+  }, [confirmOpened, confirmId]);
+
+  useLayoutEffect(() => {
+    if (!opened && confirmOpened) {
+      closeConfirm();
+    }
+  }, [opened, confirmOpened, closeConfirm]);
 
   const handleClose = () => {
     if (validateClose) {
@@ -59,6 +125,7 @@ export const ModalEstandar = ({
       <Modal
         opened={opened}
         onClose={handleClose}
+        closeOnEscape={closeOnEscape && topModalId === modalId}
         size={size || "md"}
         zIndex={zIndex}
         title={
@@ -106,6 +173,7 @@ export const ModalEstandar = ({
       <Modal
         opened={confirmOpened}
         onClose={closeConfirm}
+        closeOnEscape={topModalId === confirmId}
         size="sm"
         zIndex={typeof zIndex === "number" ? zIndex + 1 : undefined}
         centered

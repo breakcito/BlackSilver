@@ -43,6 +43,14 @@ export const useEdicionCuentaBancariaEmpleado = ({ onSuccess, onClose }: Props) 
     }
   };
 
+  const agregarBanco = (banco: RES_Banco) => {
+    setBancos((prev) =>
+      prev.some((b) => b.id_banco === banco.id_banco) ? prev : [...prev, banco],
+    );
+    setIdBanco(String(banco.id_banco));
+    setError(null);
+  };
+
   const cargarCuenta = (cuenta: RES_CuentaBancariaEmpleado) => {
     setCuentaOriginal(cuenta);
     setIdBanco(cuenta.id_banco ? String(cuenta.id_banco) : null);
@@ -108,6 +116,7 @@ export const useEdicionCuentaBancariaEmpleado = ({ onSuccess, onClose }: Props) 
     bancos,
     loadingBancos,
     cargarBancos,
+    agregarBanco,
     cargarCuenta,
     idBanco,
     setIdBanco,

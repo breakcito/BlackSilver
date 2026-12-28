@@ -40,6 +40,22 @@ export const useEdicionCuentaBancaria = ({
     }
   }, []);
 
+  const agregarBanco = useCallback(
+    (banco: RES_Banco) => {
+      setBancos((prev) =>
+        prev.some((b) => b.id_banco === banco.id_banco)
+          ? prev
+          : [...prev, banco],
+      );
+      setIdBanco(String(banco.id_banco));
+      setError(null);
+      if (esParaDetraccion && !banco.es_nacional) {
+        setEsParaDetraccion(false);
+      }
+    },
+    [esParaDetraccion],
+  );
+
   const cargarCuenta = useCallback((cuenta: CuentaBancariaResponse) => {
     setIdCuentaBancaria(cuenta.id_cuenta_bancaria);
     setIdBanco(String(cuenta.id_banco));
@@ -146,6 +162,7 @@ export const useEdicionCuentaBancaria = ({
   return {
     bancos,
     cargarBancos,
+    agregarBanco,
     cargarCuenta,
     idBanco,
     setIdBanco: handleBancoChange,

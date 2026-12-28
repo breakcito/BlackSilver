@@ -44,6 +44,8 @@ interface Props {
   onChange: (valor: string | null) => void;
   disabled?: boolean;
   required?: boolean;
+  clearable?: boolean;
+  autoSelectFirst?: boolean;
   /** Marca la cuenta a crear como de detraccion. */
   predeterminadoDetraccion?: boolean;
 }
@@ -58,9 +60,7 @@ interface Props {
 const etiqueta = (c: CuentaOparable, conMarcaDetraccion: boolean) => {
   const base = `${c.banco_abv || c.banco} - ${c.numero_cuenta}`;
   if (!conMarcaDetraccion) return base;
-  return Number(c.es_para_detraccion) === 1
-    ? `${base} (detracción)`
-    : base;
+  return Number(c.es_para_detraccion) === 1 ? `${base} (detracción)` : base;
 };
 
 /**
@@ -82,6 +82,8 @@ export const SelectCuenta = ({
   onChange,
   disabled = false,
   required = false,
+  clearable = false,
+  autoSelectFirst = true,
   predeterminadoDetraccion = false,
 }: Props) => {
   const { notifySuccess, notifyError } = useNotify();
@@ -96,7 +98,9 @@ export const SelectCuenta = ({
   const [idBanco, setIdBanco] = useState<string | null>(null);
   const [numeroCuenta, setNumeroCuenta] = useState("");
   const [cci, setCci] = useState("");
-  const [paraDetraccion, setParaDetraccion] = useState(predeterminadoDetraccion);
+  const [paraDetraccion, setParaDetraccion] = useState(
+    predeterminadoDetraccion,
+  );
 
   /**
    * Cuenta recien creada. Vive en memoria para quedar preseleccionada al
@@ -135,14 +139,14 @@ export const SelectCuenta = ({
   // la recomendada. Si la eleccion actual deja de estar en la lista (cambio de
   // proveedor, de tipo de pago o alta de una cuenta), se vuelve a la primera.
   useEffect(() => {
-    if (cuentasEffectivas.length === 0) return;
+    if (!autoSelectFirst || cuentasEffectivas.length === 0) return;
     const sigueVigente = cuentasEffectivas.some(
       (c) => String(c.id_cuenta_bancaria) === value,
     );
     if (!sigueVigente) {
       onChange(String(cuentasEffectivas[0].id_cuenta_bancaria));
     }
-  }, [cuentasEffectivas, value, onChange]);
+  }, [cuentasEffectivas, value, onChange, autoSelectFirst]);
 
   const bancosVisibles = useMemo(() => {
     // La lista NO se filtra por detraccion: el switch sigue al banco, asi que
@@ -280,57 +284,52 @@ export const SelectCuenta = ({
   return (
     <>
       <div>
-          <Text size="xs" fw={600} c="dimmed" mb={4}>
-            {label}
-            {required && (
-              <Text span c="red.6">
-                {" *"}
-              </Text>
-            )}
-          </Text>
-          <Group gap={6} wrap="nowrap">
-            <Select
-              placeholder={placeholder}
-              data={cuentasVisibles.map((c) => ({
-                value: String(c.id_cuenta_bancaria),
-                label: etiqueta(c, destino !== "transportista"),
-              }))}
-              value={value}
-              onChange={(v) => {
-                onChange(v);
-                setQ("");
-              }}
-              size="xs"
-              radius="lg"
-              searchable
-              searchValue={q}
-              onSearchChange={setQ}
-              nothingFoundMessage={
-                cuentasEffectivas.length === 0
-                  ? "Sin cuentas registradas"
-                  : "Sin coincidencias"
-              }
-              comboboxProps={{ withinPortal: true }}
-              disabled={disabled}
-              classNames={inputClasses}
-              className="flex-1"
-            />
+        <Group gap={6} wrap="nowrap">
+          <Select
+            label={label}
+            required={required}
+            placeholder={placeholder}
+            data={cuentasVisibles.map((c) => ({
+              value: String(c.id_cuenta_bancaria),
+              label: etiqueta(c, destino !== "transportista"),
+            }))}
+            value={value}
+            onChange={(v) => {
+              onChange(v);
+              setQ("");
+            }}
+            size="xs"
+            radius="lg"
+            searchable
+            clearable={clearable}
+            searchValue={q}
+            onSearchChange={setQ}
+            nothingFoundMessage={
+              cuentasEffectivas.length === 0
+                ? "Sin cuentas registradas"
+                : "Sin coincidencias"
+            }
+            comboboxProps={{ withinPortal: true }}
+            disabled={disabled}
+            classNames={inputClasses}
+            className="flex-1"
+          />
 
-            <Tooltip label="Registrar cuenta" position="left">
-              <ActionIcon
-                size="lg"
-                radius="lg"
-                variant="light"
-                color="indigo"
-                aria-label="Registrar cuenta bancaria"
-                onClick={() => setAbierto(true)}
-                disabled={disabled}
-                className="shrink-0"
-              >
-                <IconPlus className="w-4 h-4" />
-              </ActionIcon>
-            </Tooltip>
-          </Group>
+          <Tooltip label="Registrar cuenta" position="left">
+            <ActionIcon
+              size="lg"
+              radius="lg"
+              variant="light"
+              color="indigo"
+              aria-label="Registrar cuenta bancaria"
+              onClick={() => setAbierto(true)}
+              disabled={disabled}
+              className="shrink-0"
+            >
+              <IconPlus className="w-4 h-4" />
+            </ActionIcon>
+          </Tooltip>
+        </Group>
       </div>
 
       <ModalEstandar
@@ -341,8 +340,8 @@ export const SelectCuenta = ({
         zIndex={400}
       >
         <Text size="11px" c="dimmed" mb="xs">
-          La cuenta se registra en soles. La detracción solo aplica a cuentas del
-          Banco de la Nación.
+          La cuenta se registra en soles. La detracción solo aplica a cuentas
+          del Banco de la Nación.
         </Text>
 
         <Stack gap="xs">

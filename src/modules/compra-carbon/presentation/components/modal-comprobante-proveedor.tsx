@@ -66,7 +66,7 @@ export const ModalComprobanteProveedor = ({
   cargasDisponibles,
   onSuccess,
 }: Props) => {
-  const { notifyError, notifySuccess } = useNotify();
+  const { notifyError, notifyInfo, notifySuccess } = useNotify();
 
   // Estados del Formulario
   const [codigoComprobante, setCodigoComprobante] = useState("");
@@ -75,7 +75,7 @@ export const ModalComprobanteProveedor = ({
   );
   const [cargasSeleccionadas, setCargasSeleccionadas] = useState<number[]>([]);
   const [anticiposSeleccionados, setAnticiposSeleccionados] = useState<
-    Record<number, number>
+    Record<number, number | "">
   >({});
   const [archivos, setArchivos] = useState<File[]>([]);
   const [observacion, setObservacion] = useState("");
@@ -141,7 +141,7 @@ export const ModalComprobanteProveedor = ({
   }, [cargasDisponibles, cargasSeleccionadas]);
 
   const totalAnticiposAplicados = useMemo(() => {
-    const suma = Object.values(anticiposSeleccionados).reduce(
+    const suma = Object.values(anticiposSeleccionados).reduce<number>(
       (acc, val) => acc + (Number(val) || 0),
       0,
     );
@@ -183,37 +183,109 @@ export const ModalComprobanteProveedor = ({
     }
   };
 
-  // Manejo de anticipos
-  const handleSetMontoAnticipo = (idAnticipo: number, monto: number) => {
-    const anticipo = anticipos.find((a) => a.id_anticipo === idAnticipo);
-    const saldoMax = anticipo ? Number(anticipo.saldo_actual) : 0;
-    const montoValido = Math.min(Math.max(0, monto), saldoMax);
-
+  // Si baja el total de las cargas seleccionadas y la suma de anticipos lo supera,
+  // recortar desde el último anticipo seleccionado para mantener suma <= total.
+  useEffect(() => {
     setAnticiposSeleccionados((prev) => {
+      const entries = Object.entries(prev);
+      if (entries.length === 0) return prev;
+      const suma = round2(
+        entries.reduce((acc, [, v]) => acc + (Number(v) || 0), 0),
+      );
+      if (suma <= totalCargas) return prev;
+
+      let exceso = round2(suma - totalCargas);
       const copia = { ...prev };
-      if (montoValido <= 0) {
-        delete copia[idAnticipo];
-      } else {
-        copia[idAnticipo] = round2(montoValido);
+      for (let i = entries.length - 1; i >= 0 && exceso > 0; i--) {
+        const [idStr, val] = entries[i];
+        const id = Number(idStr);
+        const num = Number(val) || 0;
+        if (num <= 0) {
+          delete copia[id];
+          continue;
+        }
+        if (num <= exceso) {
+          exceso = round2(exceso - num);
+          delete copia[id];
+        } else {
+          copia[id] = round2(num - exceso);
+          exceso = 0;
+        }
       }
       return copia;
     });
-  };
+  }, [totalCargas]);
 
-  const handleUsarMaximoAnticipo = (idAnticipo: number) => {
+  // Manejo de anticipos
+  const handleToggleAnticipo = (
+    idAnticipo: number,
+    checked: boolean,
+    saldoOverride?: number,
+  ) => {
+    if (!checked) {
+      setAnticiposSeleccionados((prev) => {
+        if (!(idAnticipo in prev)) return prev;
+        const copia = { ...prev };
+        delete copia[idAnticipo];
+        return copia;
+      });
+      return;
+    }
+
     const anticipo = anticipos.find((a) => a.id_anticipo === idAnticipo);
-    if (!anticipo) return;
-    const saldoMax = Number(anticipo.saldo_actual);
+    const saldoMax =
+      saldoOverride ?? (anticipo ? Number(anticipo.saldo_actual) : 0);
+    if (saldoMax <= 0) return;
 
-    // El anticipo no puede exceder el subtotal de las cargas amplitudes.
     const otrosAnticipos = Object.entries(anticiposSeleccionados).reduce(
-      (acc, [id, val]) => (Number(id) === idAnticipo ? acc : acc + val),
+      (acc, [id, val]) =>
+        Number(id) === idAnticipo ? acc : acc + (Number(val) || 0),
       0,
     );
-    const faltaCubrir = Math.max(0, totalCargas - otrosAnticipos);
-    const montoSugerido = Math.min(saldoMax, faltaCubrir);
+    const faltaCubrir = round2(Math.max(0, totalCargas - otrosAnticipos));
+    if (faltaCubrir <= 0) {
+      notifyInfo(
+        "El monto a pagar ya está cubierto por los anticipos seleccionados",
+      );
+      return;
+    }
 
-    handleSetMontoAnticipo(idAnticipo, montoSugerido);
+    setAnticiposSeleccionados((prev) => ({
+      ...prev,
+      [idAnticipo]: round2(Math.min(saldoMax, faltaCubrir)),
+    }));
+  };
+
+  const handleSetMontoAnticipo = (
+    idAnticipo: number,
+    valor: number | string,
+  ) => {
+    if (valor === "") {
+      setAnticiposSeleccionados((prev) => ({
+        ...prev,
+        [idAnticipo]: "",
+      }));
+      return;
+    }
+
+    const anticipo = anticipos.find((a) => a.id_anticipo === idAnticipo);
+    const saldoMax = anticipo ? Number(anticipo.saldo_actual) : 0;
+    const otrosAnticipos = Object.entries(anticiposSeleccionados).reduce(
+      (acc, [id, val]) =>
+        Number(id) === idAnticipo ? acc : acc + (Number(val) || 0),
+      0,
+    );
+    const maxPermitido = round2(
+      Math.min(saldoMax, Math.max(0, totalCargas - otrosAnticipos)),
+    );
+    const montoValido = round2(
+      Math.min(Math.max(0, Number(valor) || 0), maxPermitido),
+    );
+
+    setAnticiposSeleccionados((prev) => ({
+      ...prev,
+      [idAnticipo]: montoValido,
+    }));
   };
 
   const handleGuardar = async () => {
@@ -525,9 +597,26 @@ export const ModalComprobanteProveedor = ({
                 <SimpleGrid cols={2} spacing="xs">
                   {anticipos.map((a) => {
                     const saldoDisp = Number(a.saldo_actual);
-                    const montoUsado =
-                      anticiposSeleccionados[a.id_anticipo] || 0;
-                    const isChecked = montoUsado > 0;
+                    const otrosAnticipos = Object.entries(
+                      anticiposSeleccionados,
+                    ).reduce(
+                      (acc, [id, val]) =>
+                        Number(id) === a.id_anticipo
+                          ? acc
+                          : acc + (Number(val) || 0),
+                      0,
+                    );
+                    const maxPermitido = round2(
+                      Math.min(
+                        saldoDisp,
+                        Math.max(0, totalCargas - otrosAnticipos),
+                      ),
+                    );
+                    const montoUsado = anticiposSeleccionados[a.id_anticipo];
+                    const isChecked = Object.prototype.hasOwnProperty.call(
+                      anticiposSeleccionados,
+                      a.id_anticipo,
+                    );
 
                     return (
                       <Group
@@ -546,10 +635,9 @@ export const ModalComprobanteProveedor = ({
                             color="yellow"
                             checked={isChecked}
                             onChange={(e) => {
-                              const checked = e.currentTarget.checked;
-                              handleSetMontoAnticipo(
+                              handleToggleAnticipo(
                                 a.id_anticipo,
-                                checked ? saldoDisp : 0,
+                                e.currentTarget.checked,
                               );
                             }}
                             className="mt-0.5"
@@ -577,18 +665,16 @@ export const ModalComprobanteProveedor = ({
 
                         <NumberInput
                           placeholder="Monto"
-                          max={saldoDisp}
+                          max={maxPermitido}
+                          min={0}
                           fixedDecimalScale
                           size="xs"
                           radius="md"
                           w={110}
                           disabled={!isChecked}
-                          value={montoUsado || ""}
+                          value={isChecked ? (montoUsado ?? "") : ""}
                           onChange={(val) =>
-                            handleSetMontoAnticipo(
-                              a.id_anticipo,
-                              Number(val) || 0,
-                            )
+                            handleSetMontoAnticipo(a.id_anticipo, val)
                           }
                         />
                       </Group>
@@ -730,7 +816,11 @@ export const ModalComprobanteProveedor = ({
         nombreProveedor={nombreProveedor}
         onSuccess={(nuevo) => {
           setAnticipos((prev) => [nuevo, ...prev]);
-          handleUsarMaximoAnticipo(nuevo.id_anticipo);
+          handleToggleAnticipo(
+            nuevo.id_anticipo,
+            true,
+            Number(nuevo.saldo_actual),
+          );
         }}
       />
     </>

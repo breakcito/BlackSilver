@@ -80,7 +80,8 @@ export const ModalPagoProveedor = ({
   porcentajeDetraccion = 0,
   onSuccess,
 }: Props) => {
-  const { notifyError, notifySuccess } = useNotify();
+  const { notifyError, notifyInfo, notifySuccess } = useNotify();
+  const idEmpresaEfectivo = idEmpresa || 1;
 
   // Estados del Formulario de Pago
   const [idCuentaEmpresa, setIdCuentaEmpresa] = useState<string | null>(null);
@@ -101,13 +102,11 @@ export const ModalPagoProveedor = ({
   // Modo Directo (Sin IGV)
   const [cargasSeleccionadas, setCargasSeleccionadas] = useState<number[]>([]);
   const [anticiposSeleccionados, setAnticiposSeleccionados] = useState<
-    Record<number, number>
+    Record<number, number | "">
   >({});
 
   // Cuentas Bancarias
-  const [cuentasEmpresa, setCuentasEmpresa] = useState<
-    { id: number; label: string; moneda?: string }[]
-  >([]);
+  const [cuentasEmpresa, setCuentasEmpresa] = useState<CuentaOparable[]>([]);
   const [cuentasProveedor, setCuentasProveedor] = useState<
     CuentaOparable[]
   >([]);
@@ -122,18 +121,17 @@ export const ModalPagoProveedor = ({
     try {
       // 1. Cuentas empresa (soles)
       const empRes = await AuxService.get_cuentas_empresa({
-        id_empresa: idEmpresa,
+        id_empresa: idEmpresaEfectivo,
       });
       if (empRes?.success && Array.isArray(empRes.data)) {
-        const ctas = empRes.data.map((c) => ({
-          id: c.id_cuenta_bancaria,
-          label: `${c.banco} (${c.numero_cuenta}) - ${c.moneda}`,
-          moneda: c.moneda,
+        const ctas: CuentaOparable[] = empRes.data.map((c) => ({
+          id_cuenta_bancaria: c.id_cuenta_bancaria,
+          banco: c.banco,
+          banco_abv: c.banco_abv ?? c.banco,
+          numero_cuenta: c.numero_cuenta,
+          es_para_detraccion: Boolean(c.es_para_detraccion),
         }));
         setCuentasEmpresa(ctas);
-        if (ctas.length > 0 && !idCuentaEmpresa) {
-          setIdCuentaEmpresa(String(ctas[0].id));
-        }
       }
 
       // 2. Cuentas proveedor
@@ -258,7 +256,7 @@ export const ModalPagoProveedor = ({
 
   const totalAnticiposDirectos = useMemo(() => {
     if (comprobante) return 0;
-    const suma = Object.values(anticiposSeleccionados).reduce(
+    const suma = Object.values(anticiposSeleccionados).reduce<number>(
       (acc, val) => acc + (Number(val) || 0),
       0,
     );
@@ -292,42 +290,133 @@ export const ModalPagoProveedor = ({
     }
   }, [montoNetoDirectoSugerido, comprobante]);
 
-  const handleSetMontoAnticipoDirecto = (idAnticipo: number, monto: number) => {
-    const anticipo = anticipos.find((a) => a.id_anticipo === idAnticipo);
-    const saldoMax = anticipo ? Number(anticipo.saldo_actual) : 0;
-    const montoValido = Math.min(Math.max(0, monto), saldoMax);
-
+  // Si baja el total de las cargas seleccionadas y la suma de anticipos lo supera,
+  // recortar desde el último anticipo seleccionado para mantener suma <= total.
+  useEffect(() => {
+    if (comprobante) return;
     setAnticiposSeleccionados((prev) => {
+      const entries = Object.entries(prev);
+      if (entries.length === 0) return prev;
+      const suma = round2(
+        entries.reduce((acc, [, v]) => acc + (Number(v) || 0), 0),
+      );
+      if (suma <= totalCargasDirectas) return prev;
+
+      let exceso = round2(suma - totalCargasDirectas);
       const copia = { ...prev };
-      if (montoValido <= 0) {
-        delete copia[idAnticipo];
-      } else {
-        copia[idAnticipo] = round2(montoValido);
+      for (let i = entries.length - 1; i >= 0 && exceso > 0; i--) {
+        const [idStr, val] = entries[i];
+        const id = Number(idStr);
+        const num = Number(val) || 0;
+        if (num <= 0) {
+          delete copia[id];
+          continue;
+        }
+        if (num <= exceso) {
+          exceso = round2(exceso - num);
+          delete copia[id];
+        } else {
+          copia[id] = round2(num - exceso);
+          exceso = 0;
+        }
       }
       return copia;
     });
+  }, [comprobante, totalCargasDirectas]);
+
+  const handleToggleAnticipoDirecto = (
+    idAnticipo: number,
+    checked: boolean,
+    saldoOverride?: number,
+  ) => {
+    if (!checked) {
+      setAnticiposSeleccionados((prev) => {
+        if (!(idAnticipo in prev)) return prev;
+        const copia = { ...prev };
+        delete copia[idAnticipo];
+        return copia;
+      });
+      return;
+    }
+
+    const anticipo = anticipos.find((a) => a.id_anticipo === idAnticipo);
+    const saldoMax =
+      saldoOverride ?? (anticipo ? Number(anticipo.saldo_actual) : 0);
+    if (saldoMax <= 0) return;
+
+    const otrosAnticipos = Object.entries(anticiposSeleccionados).reduce(
+      (acc, [id, val]) =>
+        Number(id) === idAnticipo ? acc : acc + (Number(val) || 0),
+      0,
+    );
+    const faltaCubrir = round2(
+      Math.max(0, totalCargasDirectas - otrosAnticipos),
+    );
+    if (faltaCubrir <= 0) {
+      notifyInfo(
+        "El monto a pagar ya está cubierto por los anticipos seleccionados",
+      );
+      return;
+    }
+
+    setAnticiposSeleccionados((prev) => ({
+      ...prev,
+      [idAnticipo]: round2(Math.min(saldoMax, faltaCubrir)),
+    }));
+  };
+
+  const handleSetMontoAnticipoDirecto = (
+    idAnticipo: number,
+    valor: number | string,
+  ) => {
+    if (valor === "") {
+      setAnticiposSeleccionados((prev) => ({
+        ...prev,
+        [idAnticipo]: "",
+      }));
+      return;
+    }
+
+    const anticipo = anticipos.find((a) => a.id_anticipo === idAnticipo);
+    const saldoMax = anticipo ? Number(anticipo.saldo_actual) : 0;
+    const otrosAnticipos = Object.entries(anticiposSeleccionados).reduce(
+      (acc, [id, val]) =>
+        Number(id) === idAnticipo ? acc : acc + (Number(val) || 0),
+      0,
+    );
+    const maxPermitido = round2(
+      Math.min(saldoMax, Math.max(0, totalCargasDirectas - otrosAnticipos)),
+    );
+    const montoValido = round2(
+      Math.min(Math.max(0, Number(valor) || 0), maxPermitido),
+    );
+
+    setAnticiposSeleccionados((prev) => ({
+      ...prev,
+      [idAnticipo]: montoValido,
+    }));
   };
 
   const handleGuardar = async () => {
-    // La cuenta bancaria de la empresa solo es obligatoria cuando el pago es
-    // bancario (Transferencia / Depósito). En Efectivo es opcional.
-    if (medioPago !== "Efectivo" && !idCuentaEmpresa) {
+    const montoNum = Number(montoPagado) || 0;
+    // Las cuentas bancarias y el N° de operación solo son obligatorios cuando
+    // el pago es bancario (Transferencia / Depósito) y hay monto por transferir.
+    if (medioPago !== "Efectivo" && montoNum > 0 && !idCuentaEmpresa) {
       notifyError(
         "Para transferencias o depósitos debe seleccionar la cuenta bancaria de origen de la empresa",
       );
       return;
     }
-    if (medioPago !== "Efectivo" && !idCuentaProveedor) {
+    if (medioPago !== "Efectivo" && montoNum > 0 && !idCuentaProveedor) {
       notifyError(
         "Para transferencias o depósitos debe seleccionar la cuenta de destino del proveedor",
       );
       return;
     }
-    if (medioPago !== "Efectivo" && !numeroOperacion.trim()) {
+    if (medioPago !== "Efectivo" && montoNum > 0 && !numeroOperacion.trim()) {
       notifyError("Ingrese el número de operación bancaria");
       return;
     }
-    const montoNum = Number(montoPagado);
     if (
       !comprobante &&
       totalCargasDirectas > 0 &&
@@ -381,14 +470,13 @@ export const ModalPagoProveedor = ({
             ? comprobante.id_comprobante_compra_carbon
             : undefined,
           id_cuenta_bancaria_empresa:
-            medioPago === "Efectivo" && !idCuentaEmpresa
+            medioPago === "Efectivo" || montoNum <= 0 || !idCuentaEmpresa
               ? undefined
-              : idCuentaEmpresa
-                ? Number(idCuentaEmpresa)
-                : undefined,
-          id_cuenta_bancaria_proveedor: idCuentaProveedor
-            ? Number(idCuentaProveedor)
-            : undefined,
+              : Number(idCuentaEmpresa),
+          id_cuenta_bancaria_proveedor:
+            medioPago === "Efectivo" || montoNum <= 0 || !idCuentaProveedor
+              ? undefined
+              : Number(idCuentaProveedor),
           medio_pago: medioPago,
           numero_operacion: numeroOperacion.trim() || undefined,
           fecha_hora_pago:
@@ -537,7 +625,7 @@ export const ModalPagoProveedor = ({
           </Paper>
 
           {/* Cuentas de la Empresa (Origen) */}
-          <Select
+          <SelectCuenta
             label={
               medioPago === "Efectivo"
                 ? "Cuenta bancaria de la empresa (opcional en efectivo)"
@@ -548,18 +636,15 @@ export const ModalPagoProveedor = ({
                 ? "Opcional para efectivo"
                 : "Seleccione cuenta de Cupper en soles"
             }
-            data={cuentasEmpresa.map((c) => ({
-              value: String(c.id),
-              label: c.label,
-            }))}
+            cuentas={cuentasEmpresa}
+            destino="empresa"
+            idEntidad={idEmpresaEfectivo}
             value={idCuentaEmpresa}
             onChange={setIdCuentaEmpresa}
-            classNames={inputClasses}
-            size="xs"
-            radius="lg"
-            searchable
-            clearable
-            required={medioPago !== "Efectivo"}
+            disabled={guardando}
+            clearable={medioPago === "Efectivo"}
+            autoSelectFirst={medioPago !== "Efectivo"}
+            required={medioPago !== "Efectivo" && Number(montoPagado) > 0}
           />
 
           {/* Medio de pago y N° Operación */}
@@ -578,14 +663,16 @@ export const ModalPagoProveedor = ({
             <TextInput
               label="N° Operación"
               placeholder={
-                medioPago === "Efectivo" ? "Opcional" : "Ej. 0987654"
+                medioPago === "Efectivo" || Number(montoPagado) <= 0
+                  ? "Opcional"
+                  : "Ej. 0987654"
               }
               value={numeroOperacion}
               onChange={(e) => setNumeroOperacion(e.currentTarget.value)}
               classNames={inputClasses}
               size="xs"
               radius="lg"
-              required={medioPago !== "Efectivo"}
+              required={medioPago !== "Efectivo" && Number(montoPagado) > 0}
             />
           </SimpleGrid>
 
@@ -605,7 +692,7 @@ export const ModalPagoProveedor = ({
               onChange={setIdCuentaProveedor}
               disabled={guardando}
               predeterminadoDetraccion={esParaDetraccion}
-              required
+              required={Number(montoPagado) > 0}
             />
           )}
 
@@ -768,8 +855,26 @@ export const ModalPagoProveedor = ({
                   <Stack gap={6}>
                     {anticipos.map((a) => {
                       const saldoDisp = Number(a.saldo_actual);
-                      const usado = anticiposSeleccionados[a.id_anticipo] || 0;
-                      const isChecked = usado > 0;
+                      const otrosAnticipos = Object.entries(
+                        anticiposSeleccionados,
+                      ).reduce(
+                        (acc, [id, val]) =>
+                          Number(id) === a.id_anticipo
+                            ? acc
+                            : acc + (Number(val) || 0),
+                        0,
+                      );
+                      const maxPermitido = round2(
+                        Math.min(
+                          saldoDisp,
+                          Math.max(0, totalCargasDirectas - otrosAnticipos),
+                        ),
+                      );
+                      const usado = anticiposSeleccionados[a.id_anticipo];
+                      const isChecked = Object.prototype.hasOwnProperty.call(
+                        anticiposSeleccionados,
+                        a.id_anticipo,
+                      );
                       const fechaCorta = a.fecha_hora_pago
                         ? dayjs(a.fecha_hora_pago).format("DD/MM/YYYY")
                         : "—";
@@ -786,44 +891,37 @@ export const ModalPagoProveedor = ({
                             color="yellow"
                             label={
                               <div className="min-w-0 leading-tight">
-                                <Group gap={6} wrap="nowrap">
-                                  <Text size="xs" fw={700} c="white">
-                                    {a.codigo_comprobante}
-                                  </Text>
-                                  <Text size="xs" c="zinc.5">
-                                    #{a.id_anticipo}
-                                  </Text>
-                                </Group>
+                                <Text size="xs" fw={700} c="white">
+                                  {a.codigo_comprobante}
+                                </Text>
                                 <Group
-                                   gap={6}
-                                   wrap="nowrap"
-                                   mt={2}
-                                   className="text-[11px] text-zinc-400"
+                                  gap={6}
+                                  wrap="nowrap"
+                                  mt={2}
+                                  className="text-[11px] text-zinc-300"
                                 >
                                   <span>
-                                    <span className="text-zinc.500">
-                                      Disp:
-                                    </span>{" "}
+                                    <span className="text-zinc-300">Disponible:</span>{" "}
                                     <span className="text-emerald-400 font-bold">
                                       S/ {formatNumber(saldoDisp)}
                                     </span>
                                   </span>
-                                  <span className="text-zinc.600">·</span>
+                                  <span className="text-zinc-300">·</span>
                                   <span>
-                                    <span className="text-zinc.500">
+                                    <span className="text-zinc-300">
                                       Fecha:
                                     </span>{" "}
                                     {fechaCorta}
                                   </span>
                                   {a.medio_pago ? (
                                     <>
-                                      <span className="text-zinc.600">·</span>
+                                      <span className="text-zinc-300">·</span>
                                       <span>{a.medio_pago}</span>
                                     </>
                                   ) : null}
                                   {a.cuenta_proveedor_banco ? (
                                     <>
-                                      <span className="text-zinc.600">·</span>
+                                      <span className="text-zinc-300">·</span>
                                       <span className="truncate max-w-30">
                                         {a.cuenta_proveedor_banco}
                                         {a.cuenta_proveedor_moneda
@@ -837,16 +935,15 @@ export const ModalPagoProveedor = ({
                             }
                             checked={isChecked}
                             onChange={(e) => {
-                              const checked = e.currentTarget.checked;
-                              handleSetMontoAnticipoDirecto(
+                              handleToggleAnticipoDirecto(
                                 a.id_anticipo,
-                                checked ? saldoDisp : 0,
+                                e.currentTarget.checked,
                               );
                             }}
                           />
                           <NumberInput
                             placeholder="Monto"
-                            max={saldoDisp}
+                            max={maxPermitido}
                             min={0}
                             size="xs"
                             radius="lg"
@@ -854,14 +951,11 @@ export const ModalPagoProveedor = ({
                             // Forzamos a `""` cuando NO esta marcado: Mantine
                             // NumberInput retiene su valor tipeado interno aunque
                             // el value controlado sea vacio al alternar disabled.
-                            value={isChecked ? usado : ""}
+                            value={isChecked ? (usado ?? "") : ""}
                             fixedDecimalScale
                             disabled={!isChecked}
                             onChange={(val) =>
-                              handleSetMontoAnticipoDirecto(
-                                a.id_anticipo,
-                                Number(val) || 0,
-                              )
+                              handleSetMontoAnticipoDirecto(a.id_anticipo, val)
                             }
                           />
                         </Group>
@@ -947,12 +1041,13 @@ export const ModalPagoProveedor = ({
         opened={modalNuevoAnticipo}
         onClose={() => setModalNuevoAnticipo(false)}
         idProveedor={idProveedor}
-        idEmpresa={idEmpresa}
+        idEmpresa={idEmpresaEfectivo}
         nombreProveedor={nombreProveedor}
         onSuccess={(nuevo) => {
           setAnticipos((prev) => [nuevo, ...prev]);
-          handleSetMontoAnticipoDirecto(
+          handleToggleAnticipoDirecto(
             nuevo.id_anticipo,
+            true,
             Number(nuevo.saldo_actual),
           );
         }}

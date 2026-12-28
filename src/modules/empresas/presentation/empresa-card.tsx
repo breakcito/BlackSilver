@@ -343,7 +343,7 @@ export const EmpresaCard = ({
               <Text
                 size="10px"
                 fw={700}
-                className="text-zinc-500 uppercase tracking-wider"
+                className="text-zinc-400 uppercase tracking-wider"
               >
                 Oficinas ({empresa.oficinas?.length ?? 0})
               </Text>
@@ -398,7 +398,7 @@ export const EmpresaCard = ({
               onClick={() => onAddOficina(empresa)}
             >
               <PlusIcon className="w-3.5 h-3.5 text-zinc-600 group-hover/add:text-indigo-400 transition-colors" />
-              <Text size="xs" className="text-zinc-600 group-hover/add:text-zinc-400 transition-colors">
+              <Text size="xs" className="text-zinc-500 group-hover/add:text-zinc-400 transition-colors">
                 Agregar primera oficina
               </Text>
             </div>
@@ -413,7 +413,7 @@ export const EmpresaCard = ({
               <Text
                 size="10px"
                 fw={700}
-                className="text-zinc-500 uppercase tracking-wider"
+                className="text-zinc-400 uppercase tracking-wider"
               >
                 Cuentas Bancarias ({empresa.cuentas_bancarias?.length ?? 0})
               </Text>
@@ -506,7 +506,7 @@ export const EmpresaCard = ({
               onClick={() => onAddCuenta()}
             >
               <PlusIcon className="w-3.5 h-3.5 text-zinc-600 group-hover/add:text-indigo-400 transition-colors" />
-              <Text size="xs" className="text-zinc-600 group-hover/add:text-zinc-400 transition-colors">
+              <Text size="xs" className="text-zinc-500 group-hover/add:text-zinc-400 transition-colors">
                 Agregar primera cuenta bancaria
               </Text>
             </div>

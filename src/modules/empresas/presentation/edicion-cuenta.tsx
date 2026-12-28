@@ -1,4 +1,5 @@
 import {
+  ActionIcon,
   Button,
   Group,
   Select,
@@ -8,11 +9,13 @@ import {
   Alert,
   Tooltip,
 } from "@mantine/core";
-import { IconDeviceFloppy, IconExclamationCircle } from "@tabler/icons-react";
+import { IconDeviceFloppy, IconExclamationCircle, IconPlus } from "@tabler/icons-react";
 import { Moneda } from "../../../shared/enums/_generic/moneda";
 import { useEdicionCuenta } from "../hooks/useEdicionCuenta";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { RES_CuentaEmpresa } from "../../../service/responses/cuenta-empresa";
+import { ModalEstandar } from "../../../presentation/utils/modal-estandar";
+import { RegistroBanco } from "../../proveedores/presentation/cuentas-bancarias/components/registro-banco";
 
 interface EdicionCuentaProps {
   hook: ReturnType<typeof useEdicionCuenta>;
@@ -23,6 +26,7 @@ export const EdicionCuenta = ({ hook, onCancel }: EdicionCuentaProps) => {
   const {
     bancos,
     cargarBancos,
+    agregarBanco,
     idBanco,
     setIdBanco,
     moneda,
@@ -39,6 +43,7 @@ export const EdicionCuenta = ({ hook, onCancel }: EdicionCuentaProps) => {
     handleGuardar,
     reset,
   } = hook;
+  const [openBanco, setOpenBanco] = useState(false);
 
   useEffect(() => {
     cargarBancos();
@@ -57,6 +62,7 @@ export const EdicionCuenta = ({ hook, onCancel }: EdicionCuentaProps) => {
   }));
 
   return (
+    <>
     <form
       onSubmit={(e) => {
         e.preventDefault();
@@ -76,7 +82,7 @@ export const EdicionCuenta = ({ hook, onCancel }: EdicionCuentaProps) => {
 
       <Stack gap="md">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="md:col-span-2">
+          <div className="md:col-span-2 flex items-end gap-2">
             <Select
               label="Banco"
               placeholder="Seleccione un banco"
@@ -88,9 +94,24 @@ export const EdicionCuenta = ({ hook, onCancel }: EdicionCuentaProps) => {
               data={bancosOptions}
               value={idBanco}
               onChange={setIdBanco}
+              className="flex-1"
               classNames={inputClasses}
               comboboxProps={{ withinPortal: true }}
             />
+            <Tooltip label="Añadir nuevo banco" withArrow>
+              <ActionIcon
+                type="button"
+                variant="light"
+                color="indigo"
+                size="lg"
+                radius="lg"
+                disabled={loading}
+                onClick={() => setOpenBanco(true)}
+                aria-label="Añadir nuevo banco"
+              >
+                <IconPlus size={16} />
+              </ActionIcon>
+            </Tooltip>
           </div>
           <Select
             label="Moneda"
@@ -190,6 +211,23 @@ export const EdicionCuenta = ({ hook, onCancel }: EdicionCuentaProps) => {
         </Button>
       </Group>
     </form>
+
+    <ModalEstandar
+      opened={openBanco}
+      close={() => setOpenBanco(false)}
+      title="Registrar Nuevo Banco"
+      validateClose
+      size="sm"
+    >
+      <RegistroBanco
+        onCancel={() => setOpenBanco(false)}
+        onSuccess={(b) => {
+          agregarBanco(b);
+          setOpenBanco(false);
+        }}
+      />
+    </ModalEstandar>
+    </>
   );
 };
 
