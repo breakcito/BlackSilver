@@ -700,7 +700,7 @@ export const CompraCarbonListado = ({
       width: 120,
       textAlign: "center",
       render: (r: CompraCarbonResumen) => (
-        <Stack gap={2} align="center">
+        <Stack gap={4} align="center">
           <Text size="xs" c="teal" fw={800}>
             {formatNumber(Number(r.total_toneladas_reales), 2)} TN
           </Text>
@@ -708,7 +708,7 @@ export const CompraCarbonListado = ({
             Total: S/. {formatNumber(calcularTotalReal(r))}
           </Text>
           {(r.cantidad_cargas_con_flete ?? 0) > 0 && (
-            <Text size="10px" c="blue.4" className="font-mono" fw={700}>
+            <Text size="11px" c="blue.4" className="font-mono" fw={700}>
               Flete: S/. {formatNumber(r.total_real_flete_total)}
             </Text>
           )}

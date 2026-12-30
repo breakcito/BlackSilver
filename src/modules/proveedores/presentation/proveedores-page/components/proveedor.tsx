@@ -6,11 +6,9 @@ import {
   Group,
   Stack,
   Text,
-  ThemeIcon,
 } from "@mantine/core";
 import {
   IconBuildingBank,
-  IconBuilding,
   IconBuildingWarehouse,
   IconCash,
   IconClipboardText,
@@ -21,13 +19,11 @@ import {
   IconPencil,
   IconPhone,
   IconTrash,
-  IconUser,
   IconUsers,
 } from "@tabler/icons-react";
 import { DataTableEstandar } from "../../../../../presentation/utils/datatable-estandar";
 import type { DataTableColumn } from "mantine-datatable";
 import type { ProveedorResponse } from "../../../service/proveedores.responses";
-import { TipoEntidad } from "../../../../../shared/enums/_generic/tipo-entidad";
 import { formatMontoPEN } from "../../../../../shared/functions/format-monto-pen";
 
 type Col = DataTableColumn<ProveedorResponse> & { id?: string };
@@ -79,18 +75,6 @@ export const Proveedor = ({
       render: (r: ProveedorResponse) => (
         <div className="flex text-left">
           <Group gap="sm">
-            <ThemeIcon
-              variant="light"
-              color={r.tipo_entidad === TipoEntidad.Natural ? "cyan" : "indigo"}
-              radius="xl"
-              size="lg"
-            >
-              {r.tipo_entidad === TipoEntidad.Natural ? (
-                <IconUser className="w-5 h-5" />
-              ) : (
-                <IconBuilding className="w-5 h-5" />
-              )}
-            </ThemeIcon>
             <div className="min-w-0">
               <Text size="sm" fw={500} className="text-zinc-200 truncate">
                 {r.razon_social}
@@ -153,13 +137,80 @@ export const Proveedor = ({
         </Group>
       ),
     },
+    ...(modoCarbon
+      ? [
+          {
+            accessor: "cantidad_anticipos" as const,
+            title: "Anticipos",
+            width: 170,
+            textAlign: "center" as const,
+            render: (r: ProveedorResponse) => {
+              const n = r.cantidad_anticipos ?? 0;
+              const total = r.suma_saldo_anticipos ?? 0;
+              return (
+                <Group gap="xs" justify="center" wrap="nowrap">
+                  <Stack gap={6} align="center">
+                    {n > 0 ? (
+                      <Badge
+                        color="indigo"
+                        variant="light"
+                        size="sm"
+                        radius="xl"
+                        style={{ whiteSpace: "nowrap" }}
+                      >
+                        {n} anticipo{n === 1 ? "" : "s"}
+                      </Badge>
+                    ) : (
+                      <Badge
+                        color="gray"
+                        variant="light"
+                        size="sm"
+                        radius="xl"
+                        style={{ whiteSpace: "nowrap" }}
+                      >
+                        Sin anticipos
+                      </Badge>
+                    )}
+                    <Badge
+                      color={n > 0 ? "teal" : "gray"}
+                      variant="light"
+                      size="sm"
+                      radius="xl"
+                      style={{ whiteSpace: "nowrap" }}
+                    >
+                      {formatMontoPEN(total)}
+                    </Badge>
+                  </Stack>
+                  {onOpenAnticipos && (
+                    <Tooltip
+                      label="Gestionar anticipos"
+                      withArrow
+                      position="left"
+                    >
+                      <ActionIcon
+                        variant="subtle"
+                        color="indigo"
+                        radius="xl"
+                        size="sm"
+                        onClick={() => onOpenAnticipos(r)}
+                      >
+                        <IconCash size={16} stroke={1.5} />
+                      </ActionIcon>
+                    </Tooltip>
+                  )}
+                </Group>
+              );
+            },
+          },
+        ]
+      : []),
     {
       accessor: "id_proveedor",
-      title: "Personal",
+      title: "Contactos",
       width: 120,
       textAlign: "center",
       render: (r: ProveedorResponse) => (
-        <Tooltip label="Ver personal externo" withArrow position="left">
+        <Tooltip label="Ver lista de contactos" withArrow position="left">
           <ActionIcon
             variant="subtle"
             color="indigo"
@@ -370,73 +421,7 @@ export const Proveedor = ({
         </Stack>
       ),
     },
-    ...(modoCarbon
-      ? [
-          {
-            accessor: "cantidad_anticipos" as const,
-            title: "Anticipos",
-            width: 170,
-            textAlign: "center" as const,
-            render: (r: ProveedorResponse) => {
-              const n = r.cantidad_anticipos ?? 0;
-              const total = r.suma_saldo_anticipos ?? 0;
-              return (
-                <Group gap="xs" justify="center" wrap="nowrap">
-                  <Stack gap={6} align="center">
-                    {n > 0 ? (
-                      <Badge
-                        color="indigo"
-                        variant="light"
-                        size="sm"
-                        radius="xl"
-                        style={{ whiteSpace: "nowrap" }}
-                      >
-                        {n} anticipo{n === 1 ? "" : "s"}
-                      </Badge>
-                    ) : (
-                      <Badge
-                        color="gray"
-                        variant="light"
-                        size="sm"
-                        radius="xl"
-                        style={{ whiteSpace: "nowrap" }}
-                      >
-                        Sin anticipos
-                      </Badge>
-                    )}
-                    <Badge
-                      color={n > 0 ? "teal" : "gray"}
-                      variant="light"
-                      size="sm"
-                      radius="xl"
-                      style={{ whiteSpace: "nowrap" }}
-                    >
-                      {formatMontoPEN(total)}
-                    </Badge>
-                  </Stack>
-                  {onOpenAnticipos && (
-                    <Tooltip
-                      label="Gestionar anticipos"
-                      withArrow
-                      position="left"
-                    >
-                      <ActionIcon
-                        variant="subtle"
-                        color="indigo"
-                        radius="xl"
-                        size="sm"
-                        onClick={() => onOpenAnticipos(r)}
-                      >
-                        <IconCash size={16} stroke={1.5} />
-                      </ActionIcon>
-                    </Tooltip>
-                  )}
-                </Group>
-              );
-            },
-          },
-        ]
-      : []),
+
     {
       accessor: "indicadores",
       title: "Indicadores",

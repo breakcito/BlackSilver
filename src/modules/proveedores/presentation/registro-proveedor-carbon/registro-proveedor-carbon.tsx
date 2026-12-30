@@ -426,8 +426,8 @@ export const RegistroProveedorCarbon = ({ onCancel, onSuccess }: Props) => {
 
       {/* Tipos de Carbon (opcional) */}
       <div className="flex flex-col gap-3">
-        <Stack gap={2} justify="center" align="center">
-          <Text size="sm" fw={800} className="text-zinc-300 uppercase">
+        <Stack gap={2}>
+          <Text size="xs" fw={800} className="text-zinc-300 uppercase">
             Tipos de Carbón que ofrece
           </Text>
           <Text size="xs" className="text-zinc-300 italic">
@@ -463,8 +463,8 @@ export const RegistroProveedorCarbon = ({ onCancel, onSuccess }: Props) => {
 
       {/* Lugares de Extraccion */}
       <div className="flex flex-col gap-3">
-        <Stack gap={2} justify="center" align="center">
-          <Text size="sm" fw={800} className="text-zinc-300 uppercase">
+        <Stack gap={2}>
+          <Text size="xs" fw={800} className="text-zinc-300 uppercase">
             Lugares de extracción
           </Text>
           <Text size="xs" className="text-zinc-300 italic">
@@ -518,7 +518,7 @@ export const RegistroProveedorCarbon = ({ onCancel, onSuccess }: Props) => {
                       {geo || "—"}
                     </Text>
                     <Text
-                      size="sm"
+                      size="xs"
                       fw={500}
                       className="text-zinc-100 leading-tight"
                     >
@@ -532,7 +532,7 @@ export const RegistroProveedorCarbon = ({ onCancel, onSuccess }: Props) => {
           <Button
             leftSection={<IconPlus size={14} />}
             radius="xl"
-            size="sm"
+            size="xs"
             variant="filled"
             color="indigo"
             onClick={() => setModalNuevoLugarAbierto(true)}
@@ -550,10 +550,8 @@ export const RegistroProveedorCarbon = ({ onCancel, onSuccess }: Props) => {
       {/* Almacenes de Carbon */}
       <div className="flex flex-col gap-3">
         <div className="grid grid-cols-3 items-center w-full">
-          <div />
-
-          <Stack gap={2} align="center">
-            <Text size="sm" fw={800} className="text-zinc-300 uppercase">
+          <Stack gap={2}>
+            <Text size="xs" fw={800} className="text-zinc-300 uppercase">
               Almacenes de Carbón
             </Text>
             <Text size="xs" className="text-zinc-300 italic text-nowrap">
@@ -609,7 +607,7 @@ export const RegistroProveedorCarbon = ({ onCancel, onSuccess }: Props) => {
                         {geo || "—"}
                       </Text>
                       <Text
-                        size="sm"
+                        size="xs"
                         fw={500}
                         className="text-zinc-100 leading-tight truncate"
                       >
@@ -653,7 +651,7 @@ export const RegistroProveedorCarbon = ({ onCancel, onSuccess }: Props) => {
       {/* personal (opcional, antes de guardar) */}
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
-          <Text size="sm" fw={600} className="text-zinc-300">
+          <Text size="xs" fw={600} className="text-zinc-300">
             Personal/Contactos
           </Text>
           <Button
@@ -691,7 +689,7 @@ export const RegistroProveedorCarbon = ({ onCancel, onSuccess }: Props) => {
                     <IconUser size={14} stroke={1.8} />
                   </Badge>
                   <div className="flex flex-col min-w-0">
-                    <Text size="sm" fw={500} className="text-zinc-100 truncate">
+                    <Text size="xs" fw={500} className="text-zinc-100 truncate">
                       {[r.nombre, r.apellido].filter(Boolean).join(" ")}
                     </Text>
                     <Text size="xs" className="text-zinc-500">

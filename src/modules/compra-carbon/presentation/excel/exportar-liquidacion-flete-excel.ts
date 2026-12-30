@@ -4,6 +4,7 @@ import "dayjs/locale/es";
 import type {
   CompraCarbonDetalleResponse,
   CargaCompraCarbonItem,
+  ComprobanteTransporteItem,
   TransportistaFlete,
 } from "../../service/compra-carbon.responses";
 import { downloadWorkbook } from "../../../../presentation/utils/excel/excel-utils";
@@ -53,6 +54,15 @@ const IDENT = {
   dato: { desde: 3, hasta: 6 },
 } as const;
 
+const esComprobanteFletePagado = (ct: ComprobanteTransporteItem): boolean => {
+  if ((ct.estado || "").trim().toLowerCase() === "pagado") {
+    return true;
+  }
+  const montoNeto = Number(ct.monto_neto || 0);
+  const avanceNeto = Number(ct.avance_pago_neto || 0);
+  return montoNeto > 0 && round2(montoNeto - avanceNeto) <= 0.05;
+};
+
 /**
  * Exporta la liquidación de fletes de una compra, agrupando las cargas por
  * transportista. Solo tiene sentido si alguna carga tiene `pagar_flete`.
@@ -60,15 +70,28 @@ const IDENT = {
 export const exportarLiquidacionFleteExcel = async (
   compra: CompraCarbonDetalleResponse,
 ) => {
-  const { cabecera, cargas, transportistas_flete } = compra;
+  const { cabecera, cargas, transportistas_flete, comprobantes_transporte } =
+    compra;
+
+  const comprobantesPagados = new Set<number>(
+    (comprobantes_transporte || [])
+      .filter(esComprobanteFletePagado)
+      .map((ct) => Number(ct.id_comprobante_transporte_carbon)),
+  );
 
   const cargasConFlete = cargas.filter(
-    (c) => c.pagar_flete && c.estado !== "Anulado",
+    (c) =>
+      c.pagar_flete &&
+      c.estado !== "Anulado" &&
+      !(
+        c.id_comprobante_transporte_carbon != null &&
+        comprobantesPagados.has(Number(c.id_comprobante_transporte_carbon))
+      ),
   );
 
   if (cargasConFlete.length === 0) {
     throw new Error(
-      "Esta orden de compra no tiene cargas con flete por pagar al transportista.",
+      "Esta orden de compra no tiene cargas con flete pendiente de pago.",
     );
   }
 

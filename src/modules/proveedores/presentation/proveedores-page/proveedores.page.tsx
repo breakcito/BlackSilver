@@ -15,14 +15,28 @@ import {
   IconFlame,
   IconPlus,
   IconSearch,
+  IconTruck,
+  IconTruckDelivery,
 } from "@tabler/icons-react";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { DataTableColumn } from "mantine-datatable";
 import dayjs from "dayjs";
 import "dayjs/locale/es";
 
 import { useTitlePage } from "../../../../hooks/useTitlePage";
+import { useNotify } from "../../../../hooks/useNotify";
 import { useProveedores } from "../../hooks/useProveedores";
+import { AuxService } from "../../../../service/auxiliar.service";
+import type { RES_Transportista } from "../../../../service/responses/transportista";
+import {
+  TransportistasMineralService,
+  type RES_TransportistaMineral,
+} from "../../service/transportistas-mineral.service";
+import { TransporteCarbon } from "../transporte-carbon/transporte-carbon";
+import { FormTransporteCarbon } from "../transporte-carbon/form-transporte-carbon";
+import { CuentasTransportista } from "../transporte-carbon/cuentas-transportista";
+import { TransporteMineral } from "../transporte-mineral/transporte-mineral";
+import { FormTransporteMineral } from "../transporte-mineral/form-transporte-mineral";
 import { RegistroProveedor } from "../registro-proveedor/registro-proveedor";
 import { RegistroProveedorCarbon } from "../registro-proveedor-carbon/registro-proveedor-carbon";
 import { EdicionProveedor } from "../edicion-proveedor/edicion-proveedor";
@@ -49,7 +63,11 @@ import { parseCambiosLog } from "../../../../presentation/utils/parse-cambios-lo
 
 dayjs.locale("es");
 
-type ModoProveedor = "logistica" | "carbon";
+type ModoProveedor =
+  | "logistica"
+  | "carbon"
+  | "transporte_carbon"
+  | "transporte_mineral";
 
 interface CambioProveedorGlobal {
   id: string;
@@ -74,8 +92,11 @@ const formatValorCambio = (v: unknown): string => {
 
 export const ProveedoresPage = () => {
   useTitlePage("Proveedores");
+  const { notifyError, notifySuccess } = useNotify();
   const [modo, setModo] = useState<ModoProveedor>("logistica");
   const modoCarbon = modo === "carbon";
+  const esModoTransporte =
+    modo === "transporte_carbon" || modo === "transporte_mineral";
 
   const {
     proveedores,
@@ -87,6 +108,127 @@ export const ProveedoresPage = () => {
     eliminandoId,
     recargar,
   } = useProveedores(modoCarbon);
+
+  // Estado Transporte Carbón
+  const [transportistasCarbon, setTransportistasCarbon] = useState<
+    RES_Transportista[]
+  >([]);
+  const [loadingTransCarbon, setLoadingTransCarbon] = useState(false);
+  const [cargadoTransCarbon, setCargadoTransCarbon] = useState(false);
+  const [openRegistroTransCarbon, setOpenRegistroTransCarbon] = useState(false);
+  const [transCarbonEnEdicion, setTransCarbonEnEdicion] =
+    useState<RES_Transportista | null>(null);
+  const [transCarbonCuentas, setTransCarbonCuentas] =
+    useState<RES_Transportista | null>(null);
+  const [eliminandoTransCarbonId, setEliminandoTransCarbonId] = useState<
+    number | null
+  >(null);
+
+  // Estado Transporte Mineral
+  const [transportistasMineral, setTransportistasMineral] = useState<
+    RES_TransportistaMineral[]
+  >([]);
+  const [loadingTransMineral, setLoadingTransMineral] = useState(false);
+  const [cargadoTransMineral, setCargadoTransMineral] = useState(false);
+  const [openRegistroTransMineral, setOpenRegistroTransMineral] =
+    useState(false);
+  const [transMineralEnEdicion, setTransMineralEnEdicion] =
+    useState<RES_TransportistaMineral | null>(null);
+  const [eliminandoTransMineralId, setEliminandoTransMineralId] = useState<
+    number | null
+  >(null);
+
+  const cargarTransportistasCarbon = useCallback(async () => {
+    setLoadingTransCarbon(true);
+    try {
+      const res = await AuxService.get_transportistas();
+      if (res.success && Array.isArray(res.data)) {
+        setTransportistasCarbon(res.data);
+      } else {
+        setTransportistasCarbon([]);
+      }
+      setCargadoTransCarbon(true);
+    } catch {
+      notifyError("Error al cargar transportistas de carbón");
+    } finally {
+      setLoadingTransCarbon(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const cargarTransportistasMineral = useCallback(async () => {
+    setLoadingTransMineral(true);
+    try {
+      const res = await TransportistasMineralService.getTransportistasMineral();
+      if (res.success && Array.isArray(res.data)) {
+        setTransportistasMineral(res.data);
+      } else {
+        setTransportistasMineral([]);
+      }
+      setCargadoTransMineral(true);
+    } catch {
+      notifyError("Error al cargar transportistas de mineral");
+    } finally {
+      setLoadingTransMineral(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (modo === "transporte_carbon" && !cargadoTransCarbon) {
+      void cargarTransportistasCarbon();
+    }
+    if (modo === "transporte_mineral" && !cargadoTransMineral) {
+      void cargarTransportistasMineral();
+    }
+  }, [
+    modo,
+    cargadoTransCarbon,
+    cargadoTransMineral,
+    cargarTransportistasCarbon,
+    cargarTransportistasMineral,
+  ]);
+
+  const eliminarTransCarbon = async (id: number) => {
+    setEliminandoTransCarbonId(id);
+    try {
+      const res = await AuxService.eliminar_transportista(id);
+      if (res.success) {
+        setTransportistasCarbon((prev) =>
+          prev.filter((t) => t.id_transportista !== id),
+        );
+        notifySuccess(res.message || "Transportista eliminado correctamente");
+      } else {
+        notifyError(res.message || "No se pudo eliminar el transportista");
+      }
+    } catch {
+      notifyError("Error al eliminar el transportista");
+    } finally {
+      setEliminandoTransCarbonId(null);
+    }
+  };
+
+  const eliminarTransMineral = async (id: number) => {
+    setEliminandoTransMineralId(id);
+    try {
+      const res =
+        await TransportistasMineralService.eliminarTransportistaMineral(id);
+      if (res.success) {
+        setTransportistasMineral((prev) => prev.filter((t) => t.id !== id));
+        notifySuccess(res.message || "Transportista eliminado correctamente");
+      } else {
+        notifyError(res.message || "No se pudo eliminar el transportista");
+      }
+    } catch (err: unknown) {
+      notifyError(
+        err instanceof Error
+          ? err.message
+          : "Error al eliminar el transportista",
+      );
+    } finally {
+      setEliminandoTransMineralId(null);
+    }
+  };
 
   const [openRegistro, setOpenRegistro] = useState(false);
   const [proveedorEnEdicion, setProveedorEnEdicion] =
@@ -345,6 +487,63 @@ export const ProveedoresPage = () => {
     },
   ];
 
+  const transportistasCarbonFiltrados = useMemo(() => {
+    const q = busqueda.trim().toLowerCase();
+    if (!q) return transportistasCarbon;
+    return transportistasCarbon.filter(
+      (t) =>
+        t.razon_social.toLowerCase().includes(q) ||
+        (t.ruc ?? "").toLowerCase().includes(q) ||
+        (t.telefono ?? "").toLowerCase().includes(q),
+    );
+  }, [transportistasCarbon, busqueda]);
+
+  const transportistasMineralFiltrados = useMemo(() => {
+    const q = busqueda.trim().toLowerCase();
+    if (!q) return transportistasMineral;
+    return transportistasMineral.filter(
+      (t) =>
+        t.razon_social.toLowerCase().includes(q) ||
+        (t.ruc ?? "").toLowerCase().includes(q),
+    );
+  }, [transportistasMineral, busqueda]);
+
+  const labelNuevo =
+    modo === "carbon"
+      ? "Nuevo Proveedor de Carbon"
+      : modo === "transporte_carbon"
+        ? "Nuevo Transportista de Carbon"
+        : modo === "transporte_mineral"
+          ? "Nuevo Transportista de Mineral"
+          : "Nuevo Proveedor";
+
+  const handleRecargarActivo = () => {
+    if (modo === "transporte_carbon") {
+      void cargarTransportistasCarbon();
+    } else if (modo === "transporte_mineral") {
+      void cargarTransportistasMineral();
+    } else {
+      recargar();
+    }
+  };
+
+  const loadingActivo =
+    modo === "transporte_carbon"
+      ? loadingTransCarbon
+      : modo === "transporte_mineral"
+        ? loadingTransMineral
+        : loading;
+
+  const handleOpenNuevo = () => {
+    if (modo === "transporte_carbon") {
+      setOpenRegistroTransCarbon(true);
+    } else if (modo === "transporte_mineral") {
+      setOpenRegistroTransMineral(true);
+    } else {
+      setOpenRegistro(true);
+    }
+  };
+
   return (
     <div className="animate-fade-in space-y-6">
       <Tabs
@@ -355,7 +554,7 @@ export const ProveedoresPage = () => {
         classNames={{
           root: "space-y-6",
           list: "bg-zinc-950/80 p-0 rounded-[20px] border border-zinc-800 w-fit shrink-0 overflow-hidden gap-0",
-          tab: "rounded-none px-8 py-3 transition-all duration-300 data-[active]:bg-pink-600! data-[active]:text-white text-zinc-400 hover:text-zinc-200 font-bold",
+          tab: "rounded-none px-6 py-3 transition-all duration-300 data-[active]:bg-pink-600! data-[active]:text-white text-zinc-400 hover:text-zinc-200 font-bold",
         }}
       >
         <div className="flex flex-col lg:flex-row gap-4 items-end justify-between">
@@ -373,11 +572,29 @@ export const ProveedoresPage = () => {
               >
                 Carbon
               </Tabs.Tab>
+              <Tabs.Tab
+                value="transporte_carbon"
+                leftSection={<IconTruckDelivery style={iconStyle} />}
+              >
+                Transporte Carbon
+              </Tabs.Tab>
+              <Tabs.Tab
+                value="transporte_mineral"
+                leftSection={<IconTruck style={iconStyle} />}
+              >
+                Transporte Mineral
+              </Tabs.Tab>
             </Tabs.List>
 
             <TextInput
-              label="Buscar Proveedor"
-              placeholder="Buscar por razon social, RUC o DNI..."
+              label={
+                esModoTransporte ? "Buscar Transportista" : "Buscar Proveedor"
+              }
+              placeholder={
+                esModoTransporte
+                  ? "Buscar por razon social o RUC..."
+                  : "Buscar por razon social, RUC o DNI..."
+              }
               leftSection={<IconSearch size={16} className="text-zinc-400" />}
               radius="lg"
               size="sm"
@@ -393,32 +610,37 @@ export const ProveedoresPage = () => {
           </div>
 
           <div className="flex gap-2 items-center shrink-0 mb-px">
-            <BotonRecargar onReload={recargar} loading={loading} />
-            <Tooltip
-              label="Ver historial de cambios"
-              position="bottom"
-              withArrow
-            >
-              <ActionIcon
-                variant="default"
-                color="zinc.4"
-                radius="lg"
-                size={36}
-                onClick={() => setOpenCambios(true)}
-                className="border border-zinc-700/50"
-                aria-label="Ver historial de cambios"
+            <BotonRecargar
+              onReload={handleRecargarActivo}
+              loading={loadingActivo}
+            />
+            {!esModoTransporte && (
+              <Tooltip
+                label="Ver historial de cambios"
+                position="bottom"
+                withArrow
               >
-                <IconEye size={18} stroke={1.5} />
-              </ActionIcon>
-            </Tooltip>
+                <ActionIcon
+                  variant="default"
+                  color="zinc.4"
+                  radius="lg"
+                  size={36}
+                  onClick={() => setOpenCambios(true)}
+                  className="border border-zinc-700/50"
+                  aria-label="Ver historial de cambios"
+                >
+                  <IconEye size={18} stroke={1.5} />
+                </ActionIcon>
+              </Tooltip>
+            )}
             <Button
               leftSection={<IconPlus size={18} />}
               radius="lg"
               size="sm"
-              onClick={() => setOpenRegistro(true)}
+              onClick={handleOpenNuevo}
               className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-900/20 shrink-0 h-9.5 px-8"
             >
-              {modoCarbon ? "Nuevo Proveedor de Carbon" : "Nuevo Proveedor"}
+              {labelNuevo}
             </Button>
           </div>
         </div>
@@ -455,6 +677,27 @@ export const ProveedoresPage = () => {
               void eliminarProveedor(p.id_proveedor);
             }}
             eliminandoId={eliminandoId}
+          />
+        </Tabs.Panel>
+
+        <Tabs.Panel value="transporte_carbon">
+          <TransporteCarbon
+            transportistas={transportistasCarbonFiltrados}
+            loading={loadingTransCarbon}
+            onOpenCuentas={(t) => setTransCarbonCuentas(t)}
+            onEditar={(t) => setTransCarbonEnEdicion(t)}
+            onEliminar={eliminarTransCarbon}
+            eliminandoId={eliminandoTransCarbonId}
+          />
+        </Tabs.Panel>
+
+        <Tabs.Panel value="transporte_mineral">
+          <TransporteMineral
+            transportistas={transportistasMineralFiltrados}
+            loading={loadingTransMineral}
+            onEditar={(t) => setTransMineralEnEdicion(t)}
+            onEliminar={eliminarTransMineral}
+            eliminandoId={eliminandoTransMineralId}
           />
         </Tabs.Panel>
       </Tabs>
@@ -666,6 +909,120 @@ export const ProveedoresPage = () => {
       >
         {proveedorContratoEnGestion && (
           <ContratoProveedor proveedor={proveedorContratoEnGestion} />
+        )}
+      </ModalEstandar>
+
+      {/* Modales: Transporte Carbón */}
+      <ModalEstandar
+        opened={openRegistroTransCarbon}
+        close={() => setOpenRegistroTransCarbon(false)}
+        title="Nuevo Transportista de Carbón"
+        size="md"
+        validateClose
+      >
+        <FormTransporteCarbon
+          onCancel={() => setOpenRegistroTransCarbon(false)}
+          onSuccess={(nuevo) => {
+            setTransportistasCarbon((prev) => [nuevo, ...prev]);
+            setOpenRegistroTransCarbon(false);
+          }}
+        />
+      </ModalEstandar>
+
+      <ModalEstandar
+        opened={transCarbonEnEdicion !== null}
+        close={() => setTransCarbonEnEdicion(null)}
+        title={
+          transCarbonEnEdicion
+            ? `Editar: ${transCarbonEnEdicion.razon_social}`
+            : "Editar Transportista"
+        }
+        size="md"
+        validateClose
+      >
+        {transCarbonEnEdicion && (
+          <FormTransporteCarbon
+            transportista={transCarbonEnEdicion}
+            onCancel={() => setTransCarbonEnEdicion(null)}
+            onSuccess={(actualizado) => {
+              setTransportistasCarbon((prev) =>
+                prev.map((t) =>
+                  t.id_transportista === actualizado.id_transportista
+                    ? actualizado
+                    : t,
+                ),
+              );
+              setTransCarbonEnEdicion(null);
+            }}
+          />
+        )}
+      </ModalEstandar>
+
+      <ModalEstandar
+        opened={transCarbonCuentas !== null}
+        close={() => setTransCarbonCuentas(null)}
+        title={
+          transCarbonCuentas
+            ? `Cuentas Bancarias: ${transCarbonCuentas.razon_social}`
+            : "Cuentas Bancarias"
+        }
+        size="xl"
+      >
+        {transCarbonCuentas && (
+          <CuentasTransportista
+            transportista={transCarbonCuentas}
+            onCountChange={(idTrans, count) => {
+              setTransportistasCarbon((prev) =>
+                prev.map((t) =>
+                  t.id_transportista === idTrans
+                    ? { ...t, cantidad_cuentas_bancarias: count }
+                    : t,
+                ),
+              );
+            }}
+          />
+        )}
+      </ModalEstandar>
+
+      {/* Modales: Transporte Mineral */}
+      <ModalEstandar
+        opened={openRegistroTransMineral}
+        close={() => setOpenRegistroTransMineral(false)}
+        title="Nuevo Transportista de Mineral"
+        size="md"
+        validateClose
+      >
+        <FormTransporteMineral
+          onCancel={() => setOpenRegistroTransMineral(false)}
+          onSuccess={(nuevo) => {
+            setTransportistasMineral((prev) => [nuevo, ...prev]);
+            setOpenRegistroTransMineral(false);
+          }}
+        />
+      </ModalEstandar>
+
+      <ModalEstandar
+        opened={transMineralEnEdicion !== null}
+        close={() => setTransMineralEnEdicion(null)}
+        title={
+          transMineralEnEdicion
+            ? `Editar: ${transMineralEnEdicion.razon_social}`
+            : "Editar Transportista de Mineral"
+        }
+        size="md"
+        validateClose
+      >
+        {transMineralEnEdicion && (
+          <FormTransporteMineral
+            transportista={transMineralEnEdicion}
+            onCancel={() => setTransMineralEnEdicion(null)}
+            onSuccess={(actualizado) => {
+              setTransportistasMineral((prev) =>
+                prev.map((t) => (t.id === actualizado.id ? actualizado : t)),
+              );
+              setTransMineralEnEdicion(null);
+            }}
+          />
         )}
       </ModalEstandar>
     </div>

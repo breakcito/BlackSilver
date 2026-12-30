@@ -510,7 +510,7 @@ export const ModalLiquidacionPagos = ({
                                   cmp.estado === "Pagado" ? "teal" : "yellow"
                                 }
                                 variant="light"
-                                size="xs"
+                                size="sm"
                               >
                                 {cmp.estado}
                               </Badge>
@@ -518,7 +518,7 @@ export const ModalLiquidacionPagos = ({
                                 <Badge
                                   color="orange"
                                   variant="outline"
-                                  size="xs"
+                                  size="sm"
                                 >
                                   Detracción{" "}
                                   {formatNumber(cabecera.porcentaje_detraccion)}
@@ -714,7 +714,7 @@ export const ModalLiquidacionPagos = ({
                                     Cargas ({cargasDelCmp.length}):
                                   </Text>
                                   <Badge
-                                    size="xs"
+                                    size="sm"
                                     variant="light"
                                     color="indigo"
                                   >
@@ -732,7 +732,7 @@ export const ModalLiquidacionPagos = ({
                                   >
                                     <Group gap="xs">
                                       <Badge
-                                        size="xs"
+                                        size="sm"
                                         variant="outline"
                                         color="gray"
                                       >
@@ -790,7 +790,7 @@ export const ModalLiquidacionPagos = ({
                                     <div className="flex items-center gap-1.5 truncate text-[11px]">
                                       {ant.codigo_comprobante && (
                                         <Badge
-                                          size="xs"
+                                          size="sm"
                                           color="cyan"
                                           variant="outline"
                                           className="px-1 py-0 h-4 text-[10px]"
@@ -857,7 +857,7 @@ export const ModalLiquidacionPagos = ({
                                           <Badge
                                             color="orange"
                                             variant="light"
-                                            size="xs"
+                                            size="sm"
                                             className="shrink-0"
                                           >
                                             Detracción
@@ -866,7 +866,7 @@ export const ModalLiquidacionPagos = ({
                                           <Badge
                                             color="teal"
                                             variant="light"
-                                            size="xs"
+                                            size="sm"
                                             className="shrink-0"
                                           >
                                             Neto
@@ -884,7 +884,10 @@ export const ModalLiquidacionPagos = ({
                                         </Text>
                                         {!estaCerrada && (
                                           <>
-                                            <Tooltip label="Editar pago" withArrow>
+                                            <Tooltip
+                                              label="Editar pago"
+                                              withArrow
+                                            >
                                               <ActionIcon
                                                 variant="subtle"
                                                 color="indigo"
@@ -893,7 +896,8 @@ export const ModalLiquidacionPagos = ({
                                                 onClick={() =>
                                                   setPagoAEditar({
                                                     tipo: "proveedor",
-                                                    idPago: p.id_pago_compra_carbon,
+                                                    idPago:
+                                                      p.id_pago_compra_carbon,
                                                     esPagoDirecto: false,
                                                     permiteDetraccion:
                                                       Number(
@@ -907,7 +911,8 @@ export const ModalLiquidacionPagos = ({
                                                       p.id_cuenta_bancaria_proveedor ??
                                                       null,
                                                     numeroOperacion:
-                                                      p.numero_operacion ?? null,
+                                                      p.numero_operacion ??
+                                                      null,
                                                     fechaHoraPago:
                                                       p.fecha_hora_pago,
                                                     esParaDetraccion: Boolean(
@@ -924,7 +929,10 @@ export const ModalLiquidacionPagos = ({
                                                 <IconEdit size={14} />
                                               </ActionIcon>
                                             </Tooltip>
-                                            <Tooltip label="Eliminar pago" withArrow>
+                                            <Tooltip
+                                              label="Eliminar pago"
+                                              withArrow
+                                            >
                                               <ActionIcon
                                                 variant="subtle"
                                                 color="red"
@@ -1030,7 +1038,7 @@ export const ModalLiquidacionPagos = ({
                               <Text size="sm" fw={800} c="white">
                                 Pago
                               </Text>
-                              <Badge color="teal" variant="light" size="xs">
+                              <Badge color="teal" variant="light" size="sm">
                                 {p.medio_pago}
                               </Badge>
                               {p.numero_operacion && (
@@ -1087,7 +1095,10 @@ export const ModalLiquidacionPagos = ({
                                     <IconEdit size={16} />
                                   </ActionIcon>
                                 </Tooltip>
-                                <Tooltip label="Eliminar pago directo" withArrow>
+                                <Tooltip
+                                  label="Eliminar pago directo"
+                                  withArrow
+                                >
                                   <ActionIcon
                                     variant="light"
                                     color="red"
@@ -1135,7 +1146,7 @@ export const ModalLiquidacionPagos = ({
                                     Cargas ({cargasDelPago.length}):
                                   </Text>
                                   <Badge
-                                    size="xs"
+                                    size="sm"
                                     variant="light"
                                     color="indigo"
                                   >
@@ -1153,7 +1164,7 @@ export const ModalLiquidacionPagos = ({
                                   >
                                     <Group gap="xs">
                                       <Badge
-                                        size="xs"
+                                        size="sm"
                                         variant="outline"
                                         color="gray"
                                       >
@@ -1264,11 +1275,11 @@ export const ModalLiquidacionPagos = ({
                             <Badge
                               color={ct.estado === "Pagado" ? "teal" : "yellow"}
                               variant="light"
-                              size="xs"
+                              size="sm"
                             >
                               {ct.estado}
                             </Badge>
-                            <Badge color="blue" variant="outline" size="xs">
+                            <Badge color="blue" variant="outline" size="sm">
                               {ct.transportista_razon_social}
                             </Badge>
                           </Group>
@@ -1442,7 +1453,7 @@ export const ModalLiquidacionPagos = ({
                                   Cargas transportadas ({cargasDelFlete.length}
                                   ):
                                 </Text>
-                                <Badge size="xs" variant="light" color="indigo">
+                                <Badge size="sm" variant="light" color="indigo">
                                   {formatNumber(totalTn, 2)} TN total
                                 </Badge>
                               </Group>
@@ -1457,7 +1468,7 @@ export const ModalLiquidacionPagos = ({
                                 >
                                   <Group gap="xs">
                                     <Badge
-                                      size="xs"
+                                      size="sm"
                                       variant="outline"
                                       color="gray"
                                     >
@@ -1506,7 +1517,7 @@ export const ModalLiquidacionPagos = ({
                                       <Badge
                                         color="orange"
                                         variant="light"
-                                        size="xs"
+                                        size="sm"
                                       >
                                         Detracción
                                       </Badge>
@@ -1514,7 +1525,7 @@ export const ModalLiquidacionPagos = ({
                                       <Badge
                                         color="teal"
                                         variant="light"
-                                        size="xs"
+                                        size="sm"
                                       >
                                         Pago Neto
                                       </Badge>
@@ -1529,7 +1540,9 @@ export const ModalLiquidacionPagos = ({
                                       "DD/MM/YYYY HH:mm",
                                     )}{" "}
                                     · Cuenta: {p.empresa_banco} →{" "}
-                                    {p.transportista_banco || "Efectivo"}
+                                    {p.transportista_banco
+                                      ? `${p.transportista_banco}${p.transportista_numero_cuenta ? ` (${p.transportista_numero_cuenta})` : ""}`
+                                      : "Efectivo"}
                                   </Text>
                                 </div>
                                 <Group gap={6} wrap="nowrap">

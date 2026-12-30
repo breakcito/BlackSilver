@@ -32,6 +32,11 @@ const fillSubheader: ExcelJS.Fill = {
   pattern: "solid",
   fgColor: { argb: "FFF2F2F2" },
 };
+const fillRojo: ExcelJS.Fill = {
+  type: "pattern",
+  pattern: "solid",
+  fgColor: { argb: "FFFFC7CE" }, // Rojo suave (estilo alerta de Excel) para que el texto negro se lea bien
+};
 const fillAnticipos: ExcelJS.Fill = {
   type: "pattern",
   pattern: "solid",
@@ -429,6 +434,9 @@ export const pintarLiquidacionEnHoja = (
   };
 
   addSummaryRow("SUBTOTAL", t.subtotal);
+  if (t.anticipos > 0) {
+    addSummaryRow("(-) ANTICIPOS AMORTIZADOS", t.anticipos, false, true);
+  }
   if (t.aplicaIgv) {
     addSummaryRow("BASE IMPONIBLE", t.baseImponible);
   }
@@ -478,7 +486,7 @@ export const pintarLiquidacionEnHoja = (
     const antHeaderRow = ws.getRow(linea);
     ws.mergeCells(linea, 18, linea, 20);
     const antHeaderCell = antHeaderRow.getCell(18);
-    antHeaderCell.value = "ANTICIPOS";
+    antHeaderCell.value = "ANTICIPOS APLICADOS";
     antHeaderCell.font = { ...fontHeader, size: 10 };
     antHeaderCell.alignment = {
       vertical: "middle",
@@ -503,11 +511,23 @@ export const pintarLiquidacionEnHoja = (
         fillAnticipos,
       );
     });
+
+    linea++;
+    const anticiposPorAplicar = round2(
+      t.importeTotal <= 0 ? 0 : t.importeTotal - t.anticipos,
+    );
+    addSummaryRow(
+      "ANTICIPOS POR APLICAR",
+      anticiposPorAplicar,
+      true,
+      false,
+      fillRojo,
+    );
     return linea - 1;
   }
 
   return linea;
-};;
+};
 
 /**
  * Ajusta los anchos de las 21 columnas de la tabla de detalle.

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActionIcon,
   Button,
@@ -48,6 +48,10 @@ interface Props {
   autoSelectFirst?: boolean;
   /** Marca la cuenta a crear como de detraccion. */
   predeterminadoDetraccion?: boolean;
+  /** Permite crear cuentas marcadas como detraccion. */
+  permitirDetraccion?: boolean;
+  /** Callback opcional cuando se registra una nueva cuenta desde el modal. */
+  onCuentaCreada?: (cuenta: CuentaOparable) => void;
 }
 
 /**
@@ -85,6 +89,8 @@ export const SelectCuenta = ({
   clearable = false,
   autoSelectFirst = true,
   predeterminadoDetraccion = false,
+  permitirDetraccion = true,
+  onCuentaCreada,
 }: Props) => {
   const { notifySuccess, notifyError } = useNotify();
 
@@ -99,7 +105,7 @@ export const SelectCuenta = ({
   const [numeroCuenta, setNumeroCuenta] = useState("");
   const [cci, setCci] = useState("");
   const [paraDetraccion, setParaDetraccion] = useState(
-    predeterminadoDetraccion,
+    permitirDetraccion ? predeterminadoDetraccion : false,
   );
 
   /**
@@ -118,9 +124,9 @@ export const SelectCuenta = ({
   }, []);
 
   useEffect(() => {
-    setParaDetraccion(predeterminadoDetraccion);
+    setParaDetraccion(permitirDetraccion ? predeterminadoDetraccion : false);
     setCuentaCreada(null);
-  }, [predeterminadoDetraccion]);
+  }, [predeterminadoDetraccion, permitirDetraccion]);
 
   const cuentasEffectivas = useMemo(() => {
     if (!cuentaCreada) return cuentas;
@@ -160,14 +166,21 @@ export const SelectCuenta = ({
     }).map((r) => r.item);
   }, [bancos, qBanco]);
 
+  const etiquetaSeleccionada = useMemo(() => {
+    const sel = cuentasEffectivas.find(
+      (c) => String(c.id_cuenta_bancaria) === value,
+    );
+    return sel ? etiqueta(sel, destino !== "transportista") : "";
+  }, [cuentasEffectivas, value, destino]);
+
   const cuentasVisibles = useMemo(() => {
     const query = q.trim();
-    if (!query) return cuentasEffectivas;
+    if (!query || query === etiquetaSeleccionada) return cuentasEffectivas;
     return getCoincidencias(cuentasEffectivas, query, {
       keys: ["banco", "banco_abv", "numero_cuenta"],
       fuseThreshold: 0.4,
     }).map((r) => r.item);
-  }, [cuentasEffectivas, q]);
+  }, [cuentasEffectivas, q, etiquetaSeleccionada]);
 
   const banco = bancos.find((b) => String(b.id_banco) === idBanco);
   const esNacional = Number(banco?.es_nacional ?? 0) === 1;
@@ -179,6 +192,10 @@ export const SelectCuenta = ({
    */
   const handleBancoChange = (valor: string | null) => {
     setIdBanco(valor);
+    if (!permitirDetraccion) {
+      setParaDetraccion(false);
+      return;
+    }
     const nuevo = bancos.find((b) => String(b.id_banco) === valor);
     setParaDetraccion(!!nuevo && Number(nuevo.es_nacional) === 1);
   };
@@ -189,11 +206,12 @@ export const SelectCuenta = ({
     setNumeroCuenta("");
     setCci("");
     setQBanco("");
-    setParaDetraccion(predeterminadoDetraccion);
+    setParaDetraccion(permitirDetraccion ? predeterminadoDetraccion : false);
   };
 
   const seleccionar = (cuenta: CuentaOparable) => {
     setCuentaCreada(cuenta);
+    onCuentaCreada?.(cuenta);
     onChange(String(cuenta.id_cuenta_bancaria));
   };
 
@@ -206,7 +224,7 @@ export const SelectCuenta = ({
         id_banco: Number(idBanco),
         numero_cuenta: numeroCuenta.trim(),
         cci: cci.trim(),
-        es_para_detraccion: paraDetraccion,
+        es_para_detraccion: permitirDetraccion ? paraDetraccion : false,
       };
 
       if (destino === "empresa") {
@@ -280,12 +298,14 @@ export const SelectCuenta = ({
       setGuardando(false);
     }
   };
-
+  const [dropdownOpened, setDropdownOpened] = useState(false);
+  const selectRef = useRef<HTMLInputElement>(null);
   return (
     <>
       <div>
-        <Group gap={6} wrap="nowrap">
+        <Group gap={6} wrap="nowrap" align="flex-end">
           <Select
+            ref={selectRef}
             label={label}
             required={required}
             placeholder={placeholder}
@@ -297,6 +317,14 @@ export const SelectCuenta = ({
             onChange={(v) => {
               onChange(v);
               setQ("");
+            }}
+            dropdownOpened={dropdownOpened}
+            onDropdownOpen={() => setDropdownOpened(true)}
+            onDropdownClose={() => setDropdownOpened(false)}
+            onClear={() => {
+              setQ("");
+              setDropdownOpened(true);
+              selectRef.current?.focus();
             }}
             size="xs"
             radius="lg"
@@ -314,7 +342,6 @@ export const SelectCuenta = ({
             classNames={inputClasses}
             className="flex-1"
           />
-
           <Tooltip label="Registrar cuenta" position="left">
             <ActionIcon
               size="lg"
@@ -337,11 +364,13 @@ export const SelectCuenta = ({
         close={cerrar}
         title="Nueva cuenta bancaria"
         size="26rem"
+        validateClose
         zIndex={400}
       >
-        <Text size="11px" c="dimmed" mb="xs">
-          La cuenta se registra en soles. La detracción solo aplica a cuentas
-          del Banco de la Nación.
+        <Text size="xs" c="dimmed" mb="xs">
+          {permitirDetraccion
+            ? "La cuenta se registra en soles. La detracción solo aplica a cuentas del Banco de la Nación."
+            : "La cuenta se registra en soles (sin detracción)."}
         </Text>
 
         <Stack gap="xs">
@@ -411,22 +440,26 @@ export const SelectCuenta = ({
             classNames={inputClasses}
           />
 
-          <Switch
-            checked={paraDetraccion}
-            onChange={(e) => setParaDetraccion(e.currentTarget.checked)}
-            label="Cuenta de detracción"
-            color="yellow"
-            size="xs"
-            // No se puede marcar a mano: solo con el Banco de la Nacion
-            // seleccionado se puede activar o desactivar.
-            disabled={!esNacional}
-            styles={{ label: { fontSize: "xs" } }}
-          />
+          {permitirDetraccion && (
+            <>
+              <Switch
+                checked={paraDetraccion}
+                onChange={(e) => setParaDetraccion(e.currentTarget.checked)}
+                label="Cuenta de detracción"
+                color="yellow"
+                size="xs"
+                // No se puede marcar a mano: solo con el Banco de la Nacion
+                // seleccionado se puede activar o desactivar.
+                disabled={!esNacional}
+                styles={{ label: { fontSize: "xs" } }}
+              />
 
-          {idBanco !== null && !esNacional && (
-            <Text size="10px" c="yellow.4">
-              Solo el Banco de la Nación designa cuenta de detracción.
-            </Text>
+              {idBanco !== null && !esNacional && (
+                <Text size="10px" c="yellow.4">
+                  Solo el Banco de la Nación designa cuenta de detracción.
+                </Text>
+              )}
+            </>
           )}
 
           <Group justify="flex-end" gap="xs">
@@ -469,7 +502,9 @@ export const SelectCuenta = ({
             setBancos((prev) => [...prev, banco]);
             setIdBanco(String(banco.id_banco));
             // El switch sigue al banco, tambien cuando es recien registrado.
-            setParaDetraccion(Number(banco.es_nacional) === 1);
+            setParaDetraccion(
+              permitirDetraccion && Number(banco.es_nacional) === 1,
+            );
             setAbiertoBanco(false);
           }}
         />

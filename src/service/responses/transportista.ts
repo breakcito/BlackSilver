@@ -8,4 +8,5 @@ export interface RES_Transportista {
   dni: string | null;
   telefono: string | null;
   estado: string;
+  cantidad_cuentas_bancarias?: number;
 }

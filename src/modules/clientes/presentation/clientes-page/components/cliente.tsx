@@ -5,12 +5,9 @@ import {
   Menu,
   Stack,
   Text,
-  ThemeIcon,
   Tooltip,
 } from "@mantine/core";
 import {
-  IconBuilding,
-  IconUser,
   IconBuildingBank,
   IconBuildingWarehouse,
   IconCash,
@@ -73,18 +70,6 @@ export const Cliente = ({
           width: 280,
           render: (r: ClienteResponse) => (
             <Group gap="sm">
-              <ThemeIcon
-                variant="light"
-                color={r.tipo_entidad === "Persona Natural" ? "cyan" : "indigo"}
-                radius="xl"
-                size="lg"
-              >
-                {r.tipo_entidad === "Persona Natural" ? (
-                  <IconUser className="w-5 h-5" />
-                ) : (
-                  <IconBuilding className="w-5 h-5" />
-                )}
-              </ThemeIcon>
               <div>
                 <Text size="sm" fw={500} className="text-zinc-200">
                   {r.razon_social}

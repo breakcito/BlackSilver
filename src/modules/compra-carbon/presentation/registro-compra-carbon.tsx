@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ActionIcon,
   Alert,
   Badge,
   Button,
@@ -10,6 +11,7 @@ import {
   Select,
   Switch,
   Text,
+  Tooltip,
   Stack,
   SimpleGrid,
 } from "@mantine/core";
@@ -20,7 +22,7 @@ import {
   IconUsers,
   IconReceiptTax,
   IconCoin,
-  IconCreditCard,
+  IconPlus,
 } from "@tabler/icons-react";
 
 import { useNotify } from "../../../hooks/useNotify";
@@ -32,6 +34,9 @@ import { Moneda } from "../../../shared/enums/_generic/moneda";
 import { TipoCarbonService } from "../../tipo-carbon/service/tipo-carbon.service";
 import { ProveedoresService } from "../../proveedores/service/proveedores.service";
 import type { ProveedorResponse } from "../../proveedores/service/proveedores.responses";
+import { RegistroProveedorCarbon } from "../../proveedores/presentation/registro-proveedor-carbon/registro-proveedor-carbon";
+import { ModalEstandar } from "../../../presentation/utils/modal-estandar";
+import { SelectCuenta } from "./components/select-cuenta";
 import { CompraCarbonService } from "../service/compra-carbon.service";
 import type { CompraCarbonResumen } from "../service/compra-carbon.responses";
 import { formatNumber } from "../../../shared/functions/formatNumber";
@@ -93,7 +98,7 @@ export const RegistroCompraCarbon = ({
   const [loadingCuentas, setLoadingCuentas] = useState(false);
 
   const [proveedorBusqueda, setProveedorBusqueda] = useState("");
-  const [cuentaBusqueda, setCuentaBusqueda] = useState("");
+  const [openNuevoProveedor, setOpenNuevoProveedor] = useState(false);
 
   // Cabecera preliminar
   const [idEmpresa, setIdEmpresa] = useState<string | null>(null);
@@ -261,8 +266,6 @@ export const RegistroCompraCarbon = ({
     // precarga (compraInicial) setea la cuenta y este useEffect se vuelve a
     // disparar, pisándolo. El reset real ocurre en el onChange del Select de
     // proveedor, solo cuando el usuario cambia el proveedor manualmente.
-    setCuentaBusqueda("");
-
     if (!idProveedor) {
       return;
     }
@@ -366,16 +369,6 @@ export const RegistroCompraCarbon = ({
       fuseThreshold: 0.4,
     }).map((r) => r.item);
   }, [proveedores, proveedorBusqueda]);
-
-  // Cuentas visibles con busqueda tolerante (Regla 11 README).
-  const cuentasVisibles = useMemo(() => {
-    const q = cuentaBusqueda.trim();
-    if (!q) return cuentasProveedor;
-    return getCoincidencias(cuentasProveedor, q, {
-      keys: ["banco", "numero_cuenta", "cci"],
-      fuseThreshold: 0.4,
-    }).map((r) => r.item);
-  }, [cuentasProveedor, cuentaBusqueda]);
 
   // Cálculos de cotización
   const totalCotizado = useMemo(() => {
@@ -549,67 +542,80 @@ export const RegistroCompraCarbon = ({
             radius="lg"
           />
 
-          <Select
-            label="Proveedor"
-            placeholder="Buscar por RUC o Razón Social"
-            data={proveedoresVisibles.map((p) => ({
-              value: String(p.id_proveedor),
-              label: `${p.razon_social} (${p.ruc || p.dni || "S/D"})`,
-            }))}
-            value={idProveedor}
-            onChange={(val) => {
-              setIdProveedor(val);
-              setIdCuentaProveedor(null);
-              // El tipo de carbón y el precio pertenecen a la tarifa del
-              // proveedor anterior: se limpian al cambiar o vaciar el
-              // proveedor.
-              if (!val) {
-                setIdTipoCarbon(null);
-                setPrecioUnitario(0);
-                setIdTarifaAuto(null);
-                tipoCarbonPrecargadoRef.current = null;
+          <Group gap={6} wrap="nowrap" align="flex-end">
+            <Select
+              label="Proveedor"
+              placeholder="Buscar por RUC o Razón Social"
+              data={proveedoresVisibles.map((p) => ({
+                value: String(p.id_proveedor),
+                label: `${p.razon_social} (${p.ruc || p.dni || "S/D"})`,
+              }))}
+              value={idProveedor}
+              onChange={(val) => {
+                setIdProveedor(val);
+                setIdCuentaProveedor(null);
+                // El tipo de carbón y el precio pertenecen a la tarifa del
+                // proveedor anterior: se limpian al cambiar o vaciar el
+                // proveedor.
+                if (!val) {
+                  setIdTipoCarbon(null);
+                  setPrecioUnitario(0);
+                  setIdTarifaAuto(null);
+                  tipoCarbonPrecargadoRef.current = null;
+                }
+              }}
+              searchValue={proveedorBusqueda}
+              onSearchChange={setProveedorBusqueda}
+              leftSection={<IconUsers size={16} />}
+              rightSection={
+                loadingProveedores ? <Loader size={14} color="indigo" /> : null
               }
-            }}
-            searchValue={proveedorBusqueda}
-            onSearchChange={setProveedorBusqueda}
-            leftSection={<IconUsers size={16} />}
-            rightSection={
-              loadingProveedores ? <Loader size={14} color="indigo" /> : null
-            }
-            disabled={loadingProveedores || saving}
-            classNames={inputClasses}
-            searchable
-            clearable
-            nothingFoundMessage="Sin coincidencias"
-            size="xs"
-            radius="lg"
-          />
+              disabled={loadingProveedores || saving}
+              classNames={inputClasses}
+              className="flex-1"
+              searchable
+              clearable
+              nothingFoundMessage="Sin coincidencias"
+              size="xs"
+              radius="lg"
+            />
+            <Tooltip label="Registrar proveedor de carbón" withArrow>
+              <ActionIcon
+                size="lg"
+                radius="lg"
+                variant="light"
+                color="indigo"
+                aria-label="Registrar proveedor de carbón"
+                onClick={() => setOpenNuevoProveedor(true)}
+                disabled={saving}
+                className="shrink-0"
+              >
+                <IconPlus className="w-4 h-4" />
+              </ActionIcon>
+            </Tooltip>
+          </Group>
 
-          <Select
+          <SelectCuenta
             label="Cuenta del proveedor (opc.)"
             placeholder={
               idProveedor ? "Seleccione cuenta" : "Elija primero el proveedor"
             }
-            data={cuentasVisibles.map((c) => ({
-              value: String(c.id_cuenta_bancaria),
-              label: `${c.banco} — ${c.numero_cuenta}${c.cci ? ` / CCI ${c.cci}` : ""}`,
+            cuentas={cuentasProveedor.map((c) => ({
+              id_cuenta_bancaria: c.id_cuenta_bancaria,
+              banco: c.banco,
+              banco_abv: c.banco_abv ?? c.banco,
+              numero_cuenta: c.numero_cuenta,
+              es_para_detraccion: c.es_para_detraccion ?? 0,
             }))}
+            destino="proveedor"
+            idEntidad={Number(idProveedor) || 0}
             value={idCuentaProveedor}
             onChange={setIdCuentaProveedor}
-            searchValue={cuentaBusqueda}
-            onSearchChange={setCuentaBusqueda}
-            leftSection={<IconCreditCard size={16} />}
-            rightSection={
-              loadingCuentas ? <Loader size={14} color="indigo" /> : null
-            }
             disabled={!idProveedor || loadingCuentas || saving}
-            classNames={inputClasses}
-            searchable
             clearable
-            nothingFoundMessage="El proveedor no tiene cuentas en soles / sin detracción"
-            size="xs"
-            radius="lg"
-            comboboxProps={{ withinPortal: true }}
+            autoSelectFirst={!esEdicion}
+            permitirDetraccion={false}
+            predeterminadoDetraccion={false}
           />
         </SimpleGrid>
       </Paper>
@@ -756,6 +762,29 @@ export const RegistroCompraCarbon = ({
           Guardar orden preliminar
         </Button>
       </Group>
+
+      <ModalEstandar
+        opened={openNuevoProveedor}
+        close={() => setOpenNuevoProveedor(false)}
+        title="Nuevo Proveedor de Carbón"
+        size="lg"
+        validateClose
+      >
+        <RegistroProveedorCarbon
+          onCancel={() => setOpenNuevoProveedor(false)}
+          onSuccess={(nuevo) => {
+            setProveedores((prev) => [nuevo, ...prev]);
+            setIdProveedor(String(nuevo.id_proveedor));
+            setIdCuentaProveedor(null);
+            setIdTipoCarbon(null);
+            setPrecioUnitario(0);
+            setIdTarifaAuto(null);
+            tipoCarbonPrecargadoRef.current = null;
+            setProveedorBusqueda("");
+            setOpenNuevoProveedor(false);
+          }}
+        />
+      </ModalEstandar>
     </Stack>
   );
 };

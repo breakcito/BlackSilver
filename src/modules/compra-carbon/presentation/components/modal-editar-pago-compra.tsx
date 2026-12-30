@@ -147,6 +147,15 @@ export const ModalEditarPagoCompra = ({
     }
   }, [opened, idEmpresa, idProveedor, pago.tipo, pago.idTransportista]);
 
+  const cuentasDestinoVisibles =
+    pago.tipo === "transporte"
+      ? cuentasDestino.filter((c) =>
+          esParaDetraccion
+            ? Number(c.es_para_detraccion) === 1
+            : Number(c.es_para_detraccion) !== 1,
+        )
+      : cuentasDestino;
+
   const esEfectivo = medioPago === "Efectivo";
 
   const handleGuardar = async () => {
@@ -253,7 +262,22 @@ export const ModalEditarPagoCompra = ({
           <Switch
             label="Este pago corresponde a Detracción"
             checked={esParaDetraccion}
-            onChange={(e) => setEsParaDetraccion(e.currentTarget.checked)}
+            onChange={(e) => {
+              const checked = e.currentTarget.checked;
+              setEsParaDetraccion(checked);
+              if (pago.tipo === "transporte" && idCuentaDestino) {
+                const sigueValida = cuentasDestino.some(
+                  (c) =>
+                    String(c.id_cuenta_bancaria) === idCuentaDestino &&
+                    (checked
+                      ? Number(c.es_para_detraccion) === 1
+                      : Number(c.es_para_detraccion) !== 1),
+                );
+                if (!sigueValida) {
+                  setIdCuentaDestino(null);
+                }
+              }
+            }}
             color="orange"
             size="xs"
           />
@@ -268,7 +292,9 @@ export const ModalEditarPagoCompra = ({
               destino="empresa"
               idEntidad={idEmpresa}
               value={idCuentaEmpresa}
+              clearable
               onChange={setIdCuentaEmpresa}
+              autoSelectFirst={false}
               required
             />
             <SelectCuenta
@@ -278,13 +304,25 @@ export const ModalEditarPagoCompra = ({
                   : "Cuenta destino (Transportista)"
               }
               placeholder="Seleccionar cuenta"
-              cuentas={cuentasDestino}
+              cuentas={cuentasDestinoVisibles}
               destino={pago.tipo === "proveedor" ? "proveedor" : "transportista"}
               idEntidad={
                 pago.tipo === "proveedor" ? idProveedor : (pago.idTransportista ?? 0)
               }
               value={idCuentaDestino}
               onChange={setIdCuentaDestino}
+              autoSelectFirst={false}
+              clearable={pago.tipo === "transporte"}
+              predeterminadoDetraccion={esParaDetraccion}
+              onCuentaCreada={(nueva) => {
+                setCuentasDestino((prev) =>
+                  prev.some(
+                    (c) => c.id_cuenta_bancaria === nueva.id_cuenta_bancaria,
+                  )
+                    ? prev
+                    : [...prev, nueva],
+                );
+              }}
               required={pago.tipo === "proveedor"}
             />
           </>

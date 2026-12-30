@@ -746,6 +746,31 @@ export const AuxService = {
     return data;
   },
 
+  actualizar_transportista: async (
+    idTransportista: number,
+    cambios: {
+      tipo_entidad: TipoEntidad;
+      razon_social: string;
+      ruc: string;
+      telefono?: string | null;
+    },
+  ): Promise<IRespuesta<RES_Transportista>> => {
+    const { data } = await api.put<IRespuesta<RES_Transportista>>(
+      `${path}/transportistas/${idTransportista}`,
+      cambios,
+    );
+    return data;
+  },
+
+  eliminar_transportista: async (
+    idTransportista: number,
+  ): Promise<IRespuesta<null>> => {
+    const { data } = await api.delete<IRespuesta<null>>(
+      `${path}/transportistas/${idTransportista}`,
+    );
+    return data;
+  },
+
   /**
    * Catalogo de tarifas de carbon. Permite filtrar por tipo de carbon.
    */
