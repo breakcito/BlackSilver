@@ -65,6 +65,8 @@ export interface CompraCarbonResumen {
   total_real_neto: number;
   /** Suma del flete_total_a_pagar de las cargas. */
   total_real_flete_total: number;
+  /** Suma del saldo_inicial de los anticipos activos del proveedor. */
+  total_anticipos_proveedor?: number;
   log_cambios?: RES_CambiosLog[] | null;
 }
 
@@ -154,6 +156,7 @@ export interface TransaccionAnticipoItem {
   id_comprobante_compra_carbon?: number | null;
   id_pago_compra_carbon?: number | null;
   monto_retirado: number;
+  saldo_inicial?: number;
   medio_pago: string;
   numero_operacion: string | null;
   fecha_hora_pago: string | null;

@@ -513,14 +513,15 @@ export const pintarLiquidacionEnHoja = (
     });
 
     linea++;
-    const anticiposPorAplicar = round2(
-      t.importeTotal <= 0 ? 0 : t.importeTotal - t.anticipos,
+    const totalAnticiposProveedor = Number(
+      cabecera.total_anticipos_proveedor || 0,
     );
+    const saldoAAplicar = round2(totalAnticiposProveedor - t.anticipos);
     addSummaryRow(
-      "ANTICIPOS POR APLICAR",
-      anticiposPorAplicar,
+      "SALDO A APLICAR",
+      saldoAAplicar,
       true,
-      false,
+      saldoAAplicar !== 0,
       fillRojo,
     );
     return linea - 1;
